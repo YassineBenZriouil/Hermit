@@ -1,0 +1,109 @@
+/* Design tokens: DESIGN.md §3 to §5. The only place raw values live. Changes need owner approval. */
+
+:root {
+    color-scheme: light;
+
+    /* color, light (APCA Lc in DESIGN.md §3) */
+    --bg: #f4f1ea;
+    --surface: #ebe7de;
+    --raised: #fbf9f4;
+    --text: #1f1d1a;
+    --text-muted: #5c564d;
+    --accent-text: #a65a05;
+    --accent-fill: #efb04e;
+    --on-accent-fill: #1f1d1a;
+    --danger: #b3261e;
+    --success: #2d6b30;
+    --control: #8c8477;
+    --divider: #d6d0c4;
+
+    /* type */
+    --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Fallback', ui-sans-serif, sans-serif;
+    --font-mono: 'IBM Plex Mono', 'IBM Plex Mono Fallback', ui-monospace, monospace;
+    --weight-regular: 400;
+    --weight-semibold: 600;
+    --text-title: 20px;
+    --leading-title: 28px;
+    --text-heading: 16px;
+    --leading-heading: 24px;
+    --text-body: 14px;
+    --leading-body: 20px;
+    --text-body-lg: 16px;
+    --leading-body-lg: 24px;
+    --text-caption: 12px;
+    --leading-caption: 16px;
+    --text-mono: 14px;
+    --leading-mono: 1.2;
+
+    /* radius */
+    --radius-none: 0;
+    --radius: 4px;
+    --radius-lg: 8px;
+
+    /* spacing, 4px base */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-12: 48px;
+
+    /* lines */
+    --rule: 1px;
+    --marker: 2px;
+
+    /* motion */
+    --duration-fast: 120ms;
+    --duration-base: 200ms;
+    --duration-slow: 320ms;
+    --ease-enter: cubic-bezier(0.2, 0, 0, 1);
+    --ease-exit: ease-in;
+
+    /* layers */
+    --z-base: 0;
+    --z-tabs: 10;
+    --z-menu: 20;
+    --z-palette: 30;
+    --z-dialog: 40;
+    --z-toast: 50;
+
+    /* layout */
+    --palette-max-width: 640px;
+    --prose-max-width: 64ch;
+}
+
+/* Dark: listed twice so it works both from the OS setting and from the Settings override. */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+        color-scheme: dark;
+        --bg: #161513;
+        --surface: #1f1d1a;
+        --raised: #2a2723;
+        --text: #ece7dd;
+        --text-muted: #bdb5a8;
+        --accent-text: #f0a93b;
+        --accent-fill: #f0a93b;
+        --on-accent-fill: #161513;
+        --danger: #f7a097;
+        --success: #7fc483;
+        --control: #a39b8e;
+        --divider: #3a3632;
+    }
+}
+
+:root[data-theme='dark'] {
+    color-scheme: dark;
+    --bg: #161513;
+    --surface: #1f1d1a;
+    --raised: #2a2723;
+    --text: #ece7dd;
+    --text-muted: #bdb5a8;
+    --accent-text: #f0a93b;
+    --accent-fill: #f0a93b;
+    --on-accent-fill: #161513;
+    --danger: #f7a097;
+    --success: #7fc483;
+    --control: #a39b8e;
+    --divider: #3a3632;
+}

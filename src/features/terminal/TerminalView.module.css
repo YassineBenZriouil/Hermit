@@ -1,0 +1,15 @@
+.pane {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    background: var(--bg);
+}
+
+.terminal {
+    flex: 1;
+    min-height: 0;
+    padding-block: var(--space-2);
+    padding-inline: var(--space-3);
+}

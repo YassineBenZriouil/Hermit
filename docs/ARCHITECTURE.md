@@ -1,0 +1,175 @@
+# ARCHITECTURE.md
+
+How Hermit is structured and how the parts talk to each other. Stack: `TECH_STACK.md`.
+
+---
+
+## 1. Layers
+
+```
+┌──────────────────────────── webview (TypeScript) ────────────────────────────┐
+│  UI: tabs, panes, shells panel, palette, settings          (React + tokens)  │
+│  Terminal view: one xterm.js instance per pane                                │
+│  Stores: tabs/panes, shells, settings                       (zustand)        │
+└───────────────▲──────────────────────────────────────────────┬───────────────┘
+                │ Channel<bytes> (PTY output), events           │ invoke(...)
+┌───────────────┴──────────────────────────────────────────────▼───────────────┐
+│  Commands (Rust, src-tauri/src/commands/)                                     │
+├──────────────────────┬────────────────────────┬──────────────────────────────┤
+│  pty: sessions        │  shells: detect,        │  config: settings, themes,   │
+│  (spawn, write,       │  manifest, install      │  file watching               │
+│  resize, kill)        │                         │                              │
+├──────────────────────┴────────────────────────┴──────────────────────────────┤
+│  platform: per-OS code behind one trait (macos.rs / windows.rs / linux.rs)    │
+├──────────────────────────────────────────────────────────────────────────────┤
+│  portable-pty: openpty (Unix) / ConPTY (Windows)                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+Each layer works on its own: `pty` is usable without `shells`, `shells` is usable without the
+installer. The UI never touches the OS directly; everything goes through a command.
+
+---
+
+## 2. Folder layout
+
+```
+hermit/
+├── src/                          # webview
+│   ├── components/ui/            # Button, Input, Icon, Menu, Dialog (no product knowledge)
+│   ├── components/               # TabBar, Pane, ShellPicker, CommandPalette, StatusBar
+│   ├── features/terminal/        # TerminalView (xterm.js wrapper), usePty, FindBar, registry
+│   ├── features/tabs/            # TabPanel, actions (close, cycle, move), useShortcuts
+│   ├── features/shells/          # ShellsPanel, InstallDialog, useShells
+│   ├── features/settings/
+│   ├── stores/                   # tabs.ts, confirm.ts, shells.ts, settings.ts
+│   ├── lib/                      # ipc.ts (every invoke lives here), keybindings.ts, types.ts
+│   ├── theme/tokens.css          # DESIGN.md §3 to §5
+│   └── assets/fonts/
+├── src-tauri/
+│   ├── src/
+│   │   ├── main.rs / lib.rs      # builder, state, command registration
+│   │   ├── commands/             # thin: validate input, call a module, map errors
+│   │   ├── pty/                  # PtyManager, Session
+│   │   ├── shells/               # detect.rs, manifest.rs, install.rs
+│   │   ├── config/               # settings.rs, theme.rs, watch.rs
+│   │   └── platform/             # mod.rs (trait) + macos.rs, windows.rs, linux.rs, unix.rs (shared)
+│   ├── resources/shells.json
+│   ├── resources/themes/         # hermit-paper.toml, hermit-graphite.toml
+│   └── tauri.conf.json
+└── docs/                         # RULES, COMPONENTIZE, UNVIBECODED, PERFORMANCE (house guides)
+```
+
+---
+
+## 3. PTY flow
+
+```
+user types ─► xterm.onData ─► invoke('pty_write', {id, data}) ─► PtyManager ─► session.writer
+                                                                                │
+xterm.write(bytes) ◄─ Channel.onmessage ◄─ reader thread (batches ≤ 8 ms / 64 KB) ◄─ PTY master
+```
+
+- **`pty_spawn({ shell?, cwd?, cols, rows, output })` → `{ id, shell }`.** Rust opens the PTY
+  at the given size and spawns the shell (default: `$SHELL`, login shell on macOS) with
+  `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=Hermit`, and `LANG` when unset.
+  `args` and `env` arrive with profiles (phase 8).
+- **Output:** a reader thread reads the master in 64 KB chunks into a bounded queue; a batcher
+  thread flushes to the `Channel` as raw bytes (never JSON-encoded strings) when 8 ms pass or
+  64 KB fill, whichever is first. UTF-8 is decoded by xterm.js, so a split multi-byte character
+  across reads is safe.
+- **`pty_write(id, data)`**, **`pty_resize(id, cols, rows)`** (from xterm's `onResize` after the
+  fit addon runs, at most once per animation frame), **`pty_kill(id)`**, **`pty_ack(id, bytes)`**.
+- **Exit:** a wait thread gets the exit code, waits up to 500 ms for the last output, drops the
+  session, then emits `pty-exit { id, code }`. The pane shows the exit state (`DESIGN.md` §8).
+- **State:** `PtyManager` is `Mutex<HashMap<SessionId, Arc<Session>>>` in Tauri state, with a
+  lock per session for the writer, master and killer so one blocked write doesn't stall other
+  sessions. App exit kills every child (no orphan shells). Persistent sessions come later (§7).
+- **Flow control:** the webview acks bytes once xterm has drawn them (`pty_ack`). Over 1 MB
+  unacked, the batcher waits on a condition variable; the bounded queue then fills and the reader
+  stops reading, so the shell blocks instead of `cat` of a huge file eating memory.
+- **Commands run async** so a slow PTY write never blocks Tauri's main thread.
+
+---
+
+## 4. Shell detection
+
+`detect()` returns `Vec<DetectedShell { id, name, path, version, source }>`. It runs on first
+launch, on "Rescan", and after an install. Results are cached in the config dir with the mtime
+of each path.
+
+| OS | Where it looks |
+| --- | --- |
+| macOS / Linux | `/etc/shells`, `PATH` (`which`), Homebrew prefixes (`/opt/homebrew/bin`, `/usr/local/bin`), `$SHELL` as the default |
+| Windows | `cmd.exe` (`%ComSpec%`), `powershell.exe`, `pwsh.exe` on `PATH` and under `Program Files\PowerShell\*`, Git Bash (`Program Files\Git\bin\bash.exe`), WSL distros from `wsl.exe -l -q` (UTF-16LE output), `nu`, `fish` on `PATH` |
+
+- **Version:** runs the manifest's version command (`bash --version`, `$PSVersionTable`…) with a
+  2 s timeout, in parallel. A shell whose version check fails is still listed, version blank.
+- Detection is read-only. It never changes the system default shell (`PROJECT.md` §10).
+
+---
+
+## 5. Shell manifest and installer
+
+`shells.json` is the single list of shells Hermit knows. Adding a shell is a data change.
+
+```json
+{
+  "id": "fish",
+  "name": "fish",
+  "license": "GPL-2.0",
+  "detect": { "names": ["fish"], "version_args": ["--version"] },
+  "install": {
+    "macos":   [{ "via": "brew",   "package": "fish" }],
+    "windows": [{ "via": "winget", "package": "fish.fish" }],
+    "linux":   [{ "via": "apt", "package": "fish" }, { "via": "dnf", "package": "fish" },
+                { "via": "pacman", "package": "fish" }]
+  }
+}
+```
+
+- **Thin wrapper:** Hermit builds the package-manager command and **runs it in a visible
+  terminal pane**. The user sees the real output, and `sudo` / UAC prompts happen where they
+  normally do. Hermit never stores a password or asks for admin rights on its own.
+- **Allow-list:** `via` must be one of `brew`, `winget`, `apt`, `dnf`, `pacman`, `zypper`; the
+  `package` field is validated against `^[A-Za-z0-9._+-]+$` before it goes anywhere near a
+  command line. Arguments are passed as an argv list, never through a shell string.
+- **Missing package manager:** say which one is needed and link to its install page. Don't
+  install package managers silently.
+- **Direct downloads** (later): `{ "via": "download", "url", "sha256" }`. Download to a temp dir,
+  verify SHA-256, refuse on mismatch, then unpack to the app's data dir. HTTPS only.
+- After the command exits 0, rerun detection for that shell and offer "Open in new tab".
+
+---
+
+## 6. Config and themes
+
+- `config.toml` in the OS config dir. Parsed into a typed `Settings` with defaults for every key,
+  so a partial file works. An invalid file keeps the last good settings and shows the error with
+  line and column.
+- `notify` watches the file and the `themes/` dir; changes are pushed as a `config-changed` event.
+- A theme file holds the 16 ANSI colors, foreground, background, cursor, selection, and optional
+  chrome token overrides. The UI applies chrome tokens as CSS variables on `:root`.
+- Profiles: `[[profiles]]` with `name`, `shell`, `args`, `cwd`, `env`, `theme`. A folder rule
+  (`[[folder_rules]] path = "~/work/win" profile = "pwsh"`) picks the profile for a new tab.
+
+---
+
+## 7. Later: persistent sessions
+
+A separate `hermitd` process owns the PTYs and talks to the window over a local socket (Unix
+domain socket / named pipe). The window becomes a client; closing it leaves shells running. Not
+after 1.0. The `PtyManager` interface stays the same so the UI doesn't change.
+
+---
+
+## 8. Security boundaries
+
+- Tauri capabilities allow only Hermit's own commands; no `shell:allow-execute`, no `fs` plugin
+  scope for the webview.
+- Every command validates its input in Rust (session ids exist, sizes are within 1..=1000,
+  paths are absolute and exist).
+- The webview loads only bundled assets (strict CSP in `tauri.conf.json`: scripts `'self'` only, no `unsafe-eval`; styles allow `'unsafe-inline'` because xterm.js injects `<style>` elements at runtime).
+- `freezePrototype` stays off: React and xterm.js assign to properties `Object.prototype` defines
+  (`constructor`, `toString`), which throws once it's frozen and leaves a blank window.
+- Links in terminal output open through the OS opener only for `http`, `https` and `file`.

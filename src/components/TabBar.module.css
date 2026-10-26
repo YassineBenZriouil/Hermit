@@ -1,0 +1,66 @@
+.bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding-inline: var(--space-2);
+    background: var(--surface);
+    border-block-end: var(--rule) solid var(--divider);
+    z-index: var(--z-tabs);
+}
+
+.list {
+    display: flex;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.tab {
+    display: flex;
+    align-items: center;
+    flex: none;
+    max-width: calc(var(--palette-max-width) / 2);
+    border-block-end: var(--marker) solid transparent;
+    color: var(--text-muted);
+}
+
+.tab[data-active='true'] {
+    border-block-end-color: var(--accent-text);
+    color: var(--text);
+}
+
+.select {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    min-width: 0;
+    padding-block: var(--space-2);
+    padding-inline: var(--space-3) var(--space-1);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.shell {
+    font-family: var(--font-mono);
+}
+
+.label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-muted);
+}
+
+/* shown on the active tab, on hover, and when it has focus, so it's never hidden from keyboards */
+.close {
+    opacity: 0;
+}
+
+.tab[data-active='true'] .close,
+.tab:hover .close,
+.close:focus-visible {
+    opacity: 1;
+}

@@ -1,0 +1,23 @@
+.button {
+    display: inline-grid;
+    place-items: center;
+    width: var(--space-8);
+    height: var(--space-8);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-enter);
+}
+
+.button:hover {
+    background: var(--surface);
+    color: var(--text);
+}
+
+.button[aria-pressed='true'] {
+    color: var(--accent-text);
+    background: var(--surface);
+}
