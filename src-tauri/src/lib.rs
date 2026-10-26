@@ -12,6 +12,12 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(pty::PtyManager::default())
+        .setup(|app| {
+            let dir = app.path().config_dir()?.join("hermit");
+            app.manage(config::ConfigState::open(dir)?);
+            config::watch(app.handle().clone())?;
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::pty::pty_spawn,
             commands::pty::pty_write,
@@ -20,6 +26,10 @@ pub fn run() {
             commands::pty::pty_ack,
             commands::pty::pty_foreground_process,
             commands::system::open_url,
+            commands::config::config_load,
+            commands::config::config_set,
+            commands::config::config_open,
+            commands::config::monospace_fonts,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Hermit")

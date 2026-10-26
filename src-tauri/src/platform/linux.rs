@@ -17,9 +17,9 @@ impl Platform for Linux {
             .unwrap_or_else(|| PathBuf::from("/bin/sh"))
     }
 
-    fn open_url(&self, url: &str) -> io::Result<()> {
+    fn open(&self, target: &str) -> io::Result<()> {
         let mut open = Command::new("xdg-open");
-        open.arg(url);
+        open.arg(target);
         spawn_detached(open)
     }
 

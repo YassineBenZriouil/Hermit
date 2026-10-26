@@ -1,0 +1,70 @@
+/* Shared by SelectField, NumberField, ToggleField and RangeField. */
+
+.field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-4);
+    row-gap: var(--space-1);
+    padding-block: var(--space-2);
+}
+
+.label {
+    font-weight: var(--weight-semibold);
+}
+
+.description,
+.error {
+    grid-column: 1 / -1;
+    font-size: var(--text-caption);
+    line-height: var(--leading-caption);
+    color: var(--text-muted);
+}
+
+.error {
+    color: var(--danger);
+}
+
+.control {
+    min-height: var(--space-8);
+    padding-block: var(--space-1);
+    padding-inline: var(--space-2);
+    border: var(--rule) solid var(--control);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+}
+
+.number {
+    width: calc(var(--space-12) * 2);
+    text-align: end;
+}
+
+.toggle {
+    width: var(--space-4);
+    height: var(--space-4);
+    accent-color: var(--accent-text);
+}
+
+.range {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    accent-color: var(--accent-text);
+}
+
+.output {
+    min-width: var(--space-12);
+    font-family: var(--font-mono);
+    text-align: end;
+}
+
+.toggleRow {
+    cursor: pointer;
+}
+
+.toggleRow[data-disabled='true'] {
+    cursor: not-allowed;
+    color: var(--text-muted);
+}

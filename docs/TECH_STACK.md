@@ -22,11 +22,13 @@ xterm.js + portable-pty, development starting on macOS. Adding a dependency stil
 
 | Crate | Use |
 | --- | --- |
-| `tauri` 2.x | window, IPC commands, `ipc::Channel` for streaming PTY output, resource bundling |
+| `tauri` 2.x (feature `macos-private-api`, for the transparent window) | window, IPC commands, `ipc::Channel` for streaming PTY output, resource bundling |
 | `portable-pty` | spawn shells in a PTY, resize, read / write |
 | `serde`, `serde_json` | IPC payloads, shell manifest (`shells.json`) |
-| `toml` | `config.toml` and theme files |
-| `dirs` (or Tauri's path API) | config dir: `~/Library/Application Support/hermit`, `%APPDATA%\hermit`, `$XDG_CONFIG_HOME/hermit` |
+| `toml` | reading `config.toml` and theme files |
+| `toml_edit` | writing `config.toml` in place, keeping comments and order |
+| `fontdb` | listing installed monospace fonts for the font picker (pure Rust, no system libraries) |
+| Tauri's path API | config dir: `~/Library/Application Support/hermit`, `%APPDATA%\hermit`, `$XDG_CONFIG_HOME/hermit` |
 | `which` | find shells on `PATH` |
 | `notify` | reload `config.toml` and themes when they change on disk |
 | `sha2` | verify checksums of direct downloads (installer, later phase) |

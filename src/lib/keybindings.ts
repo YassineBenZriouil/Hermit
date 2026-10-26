@@ -15,6 +15,7 @@ export type CommandId =
     | 'copy'
     | 'paste'
     | 'find'
+    | 'openSettings'
     | `goToTab${Digit}`;
 
 /** `key` is compared with `KeyboardEvent.key` (letters, so it follows the layout), `code` with
@@ -74,6 +75,11 @@ const bindings: Binding[] = [
         mac: { key: 'f', meta: true },
         other: { key: 'f', ctrl: true, shift: true },
     },
+    {
+        command: 'openSettings',
+        mac: { code: 'Comma', meta: true },
+        other: { code: 'Comma', ctrl: true },
+    },
     ...digits.map((digit): Binding => ({
         command: `goToTab${digit}`,
         mac: { code: `Digit${digit}`, meta: true },
@@ -95,6 +101,7 @@ export function commandFor(event: KeyboardEvent): CommandId | null {
 }
 
 const keyNames: Record<string, string> = {
+    Comma: ',',
     BracketLeft: '[',
     BracketRight: ']',
     PageUp: 'PgUp',
@@ -121,3 +128,31 @@ export function shortcutLabel(command: CommandId): string {
 
 /** Links in terminal output open only with ⌘ (macOS) or Ctrl held, so plain clicks can select text. */
 export const linkModifierHeld = (event: MouseEvent) => (isMac ? event.metaKey : event.ctrlKey);
+
+const commandTitles: Record<Exclude<CommandId, `goToTab${Digit}`>, string> = {
+    newTab: 'New tab',
+    closeTab: 'Close tab',
+    nextTab: 'Next tab',
+    previousTab: 'Previous tab',
+    moveTabLeft: 'Move tab left',
+    moveTabRight: 'Move tab right',
+    copy: 'Copy',
+    paste: 'Paste',
+    find: 'Find',
+    openSettings: 'Settings',
+};
+
+/** Every shortcut as `{ title, keys }`, for the read-only list in Settings. */
+export function shortcutList(): { title: string; keys: string }[] {
+    const rows = (Object.keys(commandTitles) as (keyof typeof commandTitles)[]).map(command => ({
+        title: commandTitles[command],
+        keys: shortcutLabel(command),
+    }));
+    return [
+        ...rows,
+        {
+            title: 'Go to tab 1 to 9',
+            keys: `${shortcutLabel('goToTab1')} to ${shortcutLabel('goToTab9')}`,
+        },
+    ];
+}

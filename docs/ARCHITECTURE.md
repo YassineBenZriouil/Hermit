@@ -144,12 +144,30 @@ of each path.
 
 ## 6. Config and themes
 
-- `config.toml` in the OS config dir. Parsed into a typed `Settings` with defaults for every key,
-  so a partial file works. An invalid file keeps the last good settings and shows the error with
-  line and column.
-- `notify` watches the file and the `themes/` dir; changes are pushed as a `config-changed` event.
-- A theme file holds the 16 ANSI colors, foreground, background, cursor, selection, and optional
-  chrome token overrides. The UI applies chrome tokens as CSS variables on `:root`.
+- **Where:** `<OS config dir>/hermit/` (`~/Library/Application Support/hermit`,
+  `%APPDATA%\hermit`, `~/.config/hermit`), from Tauri's path API. First run writes a commented
+  `config.toml` (`config/settings.rs` → `DEFAULT_CONFIG`) and copies the built-in themes
+  (`src-tauri/resources/themes/`, embedded with `include_str!`) into `themes/`.
+- **Reading:** `config.toml` parses into a typed `Settings` (`serde(default, deny_unknown_fields)`,
+  then range checks), so a partial file works and a misspelled key is an error with its line and
+  column. An invalid file keeps the last good settings; the error rides along in the snapshot.
+- **Writing:** the Settings screen calls `config_set("section.field", value)`. Rust edits the file
+  with `toml_edit` (comments, order and inline comments kept), re-parses the result before saving,
+  and writes atomically (temp file, then rename). It refuses while the file has an error, so a
+  hand-edited file is never overwritten. The webview applies a change at once and saves after
+  200 ms of quiet.
+- **Watching:** `notify` watches the folder (config and themes); after 100 ms of quiet Rust
+  re-reads both and emits `config-changed` with a full snapshot (settings, error, themes, theme
+  issues, path).
+- **Themes:** `themes/<id>.toml` with `name`, `mode`, a `[colors]` table (the 16 ANSI colors,
+  background, foreground, cursor, selection, optional cursor_accent) and an optional `[chrome]`
+  table of DESIGN.md §3 token names. A bad color or missing key rejects the theme and names the
+  key; an unknown key is a warning. The built-ins are always listed, even if their files are
+  deleted. The UI applies `[chrome]` as CSS variables on `:root`.
+- **See-through background:** the window is created transparent (`macOSPrivateApi` on macOS); it
+  stays opaque until `background_opacity` < 1 sets `[data-translucent]`. xterm's
+  `allowTransparency` is fixed when a terminal is created, so opacity changes reach new tabs.
+  Blur uses Tauri's window effects (macOS, Windows; Linux has none).
 - Profiles: `[[profiles]]` with `name`, `shell`, `args`, `cwd`, `env`, `theme`. A folder rule
   (`[[folder_rules]] path = "~/work/win" profile = "pwsh"`) picks the profile for a new tab.
 
@@ -159,7 +177,7 @@ of each path.
 
 A separate `hermitd` process owns the PTYs and talks to the window over a local socket (Unix
 domain socket / named pipe). The window becomes a client; closing it leaves shells running. Not
-after 1.0. The `PtyManager` interface stays the same so the UI doesn't change.
+before 1.0. The `PtyManager` interface stays the same so the UI doesn't change.
 
 ---
 

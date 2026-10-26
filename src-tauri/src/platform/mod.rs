@@ -48,8 +48,8 @@ pub trait Platform {
         None
     }
 
-    /// Opens `url` with the OS's default handler. Callers check the scheme first.
-    fn open_url(&self, url: &str) -> io::Result<()>;
+    /// Opens a URL or a file path with the OS's default app. Callers check URL schemes first.
+    fn open(&self, target: &str) -> io::Result<()>;
 
     /// Command line of the PTY's foreground process when it isn't the shell (`shell_pid`).
     fn foreground_process(&self, master: &dyn MasterPty, shell_pid: Option<u32>) -> Option<String>;

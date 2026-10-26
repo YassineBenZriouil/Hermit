@@ -15,6 +15,6 @@ pub async fn open_url(url: String) -> Result<(), String> {
             "Hermit only opens http, https and file links, not {url}"
         ));
     }
-    OS.open_url(&url)
+    OS.open(&url)
         .map_err(|e| format!("couldn't open {url}: {e}"))
 }

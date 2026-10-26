@@ -1,12 +1,13 @@
 import { ArrowDown, ArrowUp, Asterisk, TextAa, X } from '@phosphor-icons/react';
-import type { SearchAddon } from '@xterm/addon-search';
+import type { ISearchOptions, SearchAddon } from '@xterm/addon-search';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { IconButton } from '@/components/ui/IconButton';
-import { currentScheme, searchDecorations } from '@/theme/terminalSchemes';
 import styles from './FindBar.module.css';
 
 type FindBarProps = {
     search: SearchAddon;
+    /** Highlight colors, from the terminal's theme. */
+    decorations: NonNullable<ISearchOptions['decorations']>;
     /** Changes each time find is asked for again, to refocus the field. */
     focusRequest: number;
     onClose: () => void;
@@ -25,7 +26,7 @@ function resultLabel(query: Query, result: Result | null, invalid: boolean) {
 }
 
 /** Find in the terminal's scrollback, with case and regex toggles and a match count. */
-export function FindBar({ search, focusRequest, onClose }: FindBarProps) {
+export function FindBar({ search, decorations, focusRequest, onClose }: FindBarProps) {
     const input = useRef<HTMLInputElement>(null);
     const inputId = useId();
     const statusId = useId();
@@ -57,7 +58,7 @@ export function FindBar({ search, focusRequest, onClose }: FindBarProps) {
             caseSensitive: next.caseSensitive,
             regex: next.regex,
             incremental,
-            decorations: searchDecorations(currentScheme()),
+            decorations,
         };
         try {
             if (direction === 'next') search.findNext(next.text, options);

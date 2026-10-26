@@ -1,0 +1,32 @@
+# Hermit Paper: the light terminal scheme (DESIGN.md §3). Copy this file to make your own theme.
+name = "Hermit Paper"
+mode = "light"
+
+[colors]
+background = "#F4F1EA"
+foreground = "#1F1D1A"
+cursor = "#A65A05"
+cursor_accent = "#F4F1EA"
+selection = "#E0D9CB"
+black = "#1F1D1A"
+red = "#A8321E"
+green = "#3F6E1F"
+yellow = "#8A5A00"
+blue = "#2E5C8A"
+magenta = "#7D3F79"
+cyan = "#1F6B63"
+white = "#D6D0C4"
+bright_black = "#5C564D"
+bright_red = "#C2452E"
+bright_green = "#4F8A28"
+bright_yellow = "#A66E00"
+bright_blue = "#3B73AA"
+bright_magenta = "#995394"
+bright_cyan = "#278278"
+bright_white = "#FBF9F4"
+
+# Optional: override app colors while this theme is picked. Keys are DESIGN.md §3 token names:
+# bg, surface, raised, text, text-muted, accent-text, accent-fill, on-accent-fill, danger,
+# success, control, divider.
+# [chrome]
+# accent-text = "#A65A05"

@@ -37,10 +37,10 @@ impl Platform for Windows {
         Some("Hermit needs Windows 10 version 1809 or later (ConPTY)")
     }
 
-    fn open_url(&self, url: &str) -> io::Result<()> {
-        // not `cmd /c start`: cmd would interpret `&` and `^` inside the URL
+    fn open(&self, target: &str) -> io::Result<()> {
+        // not `cmd /c start`: cmd would interpret `&` and `^` inside a URL
         let mut open = Command::new("rundll32.exe");
-        open.args(["url.dll,FileProtocolHandler", url])
+        open.args(["url.dll,FileProtocolHandler", target])
             .creation_flags(CREATE_NO_WINDOW);
         spawn_detached(open)
     }

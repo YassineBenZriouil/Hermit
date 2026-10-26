@@ -1,6 +1,8 @@
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { StatusBar } from '@/components/StatusBar';
 import { TabBar } from '@/components/TabBar';
+import { SettingsDialog } from '@/features/settings/SettingsDialog';
+import { useAppearance } from '@/features/settings/useAppearance';
 import { TabPanel } from '@/features/tabs/TabPanel';
 import { useShortcuts } from '@/features/tabs/useShortcuts';
 import { useTabIds } from '@/stores/tabs';
@@ -8,6 +10,7 @@ import styles from './App.module.css';
 
 export default function App() {
     useShortcuts();
+    useAppearance();
     const ids = useTabIds();
 
     return (
@@ -19,6 +22,7 @@ export default function App() {
                 ))}
             </main>
             <StatusBar />
+            <SettingsDialog />
             <ConfirmDialog />
         </div>
     );

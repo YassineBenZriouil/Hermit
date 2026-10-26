@@ -1,5 +1,6 @@
 //! Tauri commands: validate input, call a module, map errors (ARCHITECTURE.md §1).
 
+pub mod config;
 pub mod pty;
 pub mod system;
 

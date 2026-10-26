@@ -23,9 +23,9 @@ Always prioritise: clean, simple, reliable, scalable, maintainable.
     `docs/ARCHITECTURE.md`.
 -   **Design**: `docs/DESIGN.md`. Theme decisions (colors, fonts, radius, shadow, motion) need the
     owner's approval before any change.
--   **Status / still to do**: `docs/PHASES.md` (10 phases). Phases 1 to 4 (foundations, PTY
-    spike, Windows and Linux, tabs and terminal polish) implemented 2026-10-26, waiting for the
-    owner's checks; next is phase 5. Version 1.0.0 (kept the same in
+-   **Status / still to do**: `docs/PHASES.md` (10 phases). Phases 1 to 5 (foundations, PTY
+    spike, Windows and Linux, tabs and terminal polish, themes and settings) implemented
+    2026-10-26, waiting for the owner's checks; next is phase 6. Version 1.0.0 (kept the same in
     `package.json`, `src-tauri/Cargo.toml` and `tauri.conf.json`). The owner's logo is in
     `docs/brand/` (app icon and lockups); `src-tauri/icons/` is generated from
     `docs/brand/app-icon.png` with `npx tauri icon`.
@@ -60,6 +60,11 @@ CI (`.github/workflows/ci.yml`) runs all of the above on macOS, Windows and Ubun
     in `ipc.ts`; Hermit's own commands need no capability entry. Tauri core and plugin APIs do:
     `src-tauri/capabilities/default.json` lists each one (core, window close, clipboard text).
     The CSP in `tauri.conf.json` allows scripts from `'self'` only.
+-   **Settings:** `config.toml` is the only source (`src-tauri/src/config/`); the webview never
+    keeps its own copy of a setting. Read through `src/stores/settings.ts` (`useSettingsValue`,
+    `currentSettings`), change through `setSetting(section, field, value)`. A new setting means
+    the Rust struct, `DEFAULT_CONFIG` (commented), the `Settings` type in `ipc.ts`, and a field in
+    `SettingsDialog`. `main.tsx` loads settings before the first render.
 -   **Tabs and shortcuts:** tab state is the zustand store `src/stores/tabs.ts` (module-level
     actions, narrow selectors). Every shortcut is in `src/lib/keybindings.ts` and runs through
     `features/tabs/useShortcuts.ts` → `features/tabs/actions.ts`; commands that need a terminal

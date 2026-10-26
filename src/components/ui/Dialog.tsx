@@ -9,10 +9,12 @@ type DialogProps = {
     actions: ReactNode;
     /** Esc, or the caller's cancel button. */
     onCancel: () => void;
+    /** `large` scrolls its body, for screens like Settings. */
+    size?: 'small' | 'large';
 };
 
 /** A modal on the native `<dialog>`: focus is trapped, Esc cancels, focus returns afterwards. */
-export function Dialog({ open, title, children, actions, onCancel }: DialogProps) {
+export function Dialog({ open, title, children, actions, onCancel, size = 'small' }: DialogProps) {
     const ref = useRef<HTMLDialogElement>(null);
     const titleId = useId();
 
@@ -26,7 +28,7 @@ export function Dialog({ open, title, children, actions, onCancel }: DialogProps
     return (
         <dialog
             ref={ref}
-            className={styles.dialog}
+            className={`${styles.dialog} ${styles[size]}`}
             aria-labelledby={titleId}
             onCancel={event => {
                 event.preventDefault();

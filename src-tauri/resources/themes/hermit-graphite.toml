@@ -1,0 +1,32 @@
+# Hermit Graphite: the dark terminal scheme (DESIGN.md §3). Copy this file to make your own theme.
+name = "Hermit Graphite"
+mode = "dark"
+
+[colors]
+background = "#161513"
+foreground = "#ECE7DD"
+cursor = "#F0A93B"
+cursor_accent = "#161513"
+selection = "#3A3632"
+black = "#2A2723"
+red = "#E2725B"
+green = "#8DBF6A"
+yellow = "#E8B64C"
+blue = "#7FA7C9"
+magenta = "#C69AC2"
+cyan = "#7FBFB4"
+white = "#CFC8BA"
+bright_black = "#5A544C"
+bright_red = "#F28C77"
+bright_green = "#A6D484"
+bright_yellow = "#F5CB6B"
+bright_blue = "#9CC0DE"
+bright_magenta = "#D9B3D5"
+bright_cyan = "#9AD5CB"
+bright_white = "#F4F1EA"
+
+# Optional: override app colors while this theme is picked. Keys are DESIGN.md §3 token names:
+# bg, surface, raised, text, text-muted, accent-text, accent-fill, on-accent-fill, danger,
+# success, control, divider.
+# [chrome]
+# accent-text = "#F0A93B"

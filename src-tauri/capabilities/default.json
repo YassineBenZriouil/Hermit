@@ -1,11 +1,12 @@
 {
     "$schema": "../gen/schemas/desktop-schema.json",
     "identifier": "default",
-    "description": "Main window: Tauri core, closing the window (last tab), and reading and writing clipboard text.",
+    "description": "Main window: Tauri core, closing the window (last tab), background blur effects, and reading and writing clipboard text.",
     "windows": ["main"],
     "permissions": [
         "core:default",
         "core:window:allow-close",
+        "core:window:allow-set-effects",
         "clipboard-manager:allow-read-text",
         "clipboard-manager:allow-write-text"
     ]

@@ -331,6 +331,14 @@ settings screen that edits the same data, with live reload and no lost settings 
 
 **Depends on:** phase 4.
 
+**Status (2026-10-26):** implemented, waiting for the owner's checks (nothing was run or tested,
+and the **Tests** list is the owner's). Owner decisions: `toml_edit` for writing, `fontdb` for the
+font list, theme colors unchanged. Settings opens with `⌘,` / `Ctrl+,` or the gear in the tab
+bar. Notes: opacity changes reach new tabs (xterm's `allowTransparency` is fixed at creation);
+ligatures switch that terminal to xterm's DOM renderer; blur works on macOS and Windows only;
+the window is now created transparent (`macOSPrivateApi`), opaque until opacity drops below
+100%.
+
 ### Tasks
 
 **Config (Rust, `config/`)**

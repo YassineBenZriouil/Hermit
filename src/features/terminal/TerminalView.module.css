@@ -4,7 +4,12 @@
     flex-direction: column;
     flex: 1;
     min-height: 0;
-    background: var(--bg);
+    background: var(--window-bg, var(--bg));
+}
+
+/* visual bell: one frame-long outline, no animation, so reduced motion needs nothing extra */
+.pane[data-bell='true'] {
+    box-shadow: inset 0 0 0 var(--marker) var(--accent-text);
 }
 
 .terminal {
@@ -12,4 +17,13 @@
     min-height: 0;
     padding-block: var(--space-2);
     padding-inline: var(--space-3);
+}
+
+/* ligatures only join in xterm's DOM renderer (WebGL is turned off while they're on) */
+.terminal[data-ligatures='true'] :global(.xterm-rows) {
+    font-variant-ligatures: normal;
+}
+
+.terminal[data-ligatures='false'] :global(.xterm-rows) {
+    font-variant-ligatures: none;
 }

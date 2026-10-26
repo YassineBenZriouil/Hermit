@@ -11,8 +11,13 @@ body,
     margin: 0;
 }
 
+/* a see-through terminal background (appearance.background_opacity) lets the window show through */
+:root[data-translucent] {
+    --window-bg: transparent;
+}
+
 body {
-    background: var(--bg);
+    background: var(--window-bg, var(--bg));
     color: var(--text);
     font-family: var(--font-sans);
     font-size: var(--text-body);

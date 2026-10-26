@@ -26,9 +26,9 @@ impl Platform for MacOs {
         &[("LANG", "en_US.UTF-8")]
     }
 
-    fn open_url(&self, url: &str) -> io::Result<()> {
+    fn open(&self, target: &str) -> io::Result<()> {
         let mut open = Command::new("/usr/bin/open");
-        open.arg(url);
+        open.arg(target);
         spawn_detached(open)
     }
 

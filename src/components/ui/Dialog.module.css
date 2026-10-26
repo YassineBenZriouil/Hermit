@@ -1,5 +1,4 @@
 .dialog {
-    width: min(var(--palette-max-width), calc(100% - var(--space-8)));
     padding: var(--space-6);
     border: var(--rule) solid var(--control);
     border-radius: var(--radius-lg);
@@ -28,4 +27,25 @@
     display: flex;
     justify-content: flex-end;
     gap: var(--space-2);
+}
+
+.small {
+    width: min(var(--palette-max-width), calc(100% - var(--space-8)));
+}
+
+.large {
+    width: min(calc(var(--palette-max-width) + var(--space-12) * 2), calc(100% - var(--space-8)));
+    max-height: calc(100% - var(--space-12));
+}
+
+.large[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.large .body {
+    overflow-y: auto;
+    max-width: none;
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
 }

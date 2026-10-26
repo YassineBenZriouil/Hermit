@@ -1,8 +1,9 @@
-import { Plus, X } from '@phosphor-icons/react';
+import { GearSix, Plus, X } from '@phosphor-icons/react';
 import { useEffect, useRef, type DragEvent, type KeyboardEvent } from 'react';
 import { IconButton } from '@/components/ui/IconButton';
 import { requestCloseTab, selectTab } from '@/features/tabs/actions';
 import { shortcutLabel } from '@/lib/keybindings';
+import { openSettings } from '@/stores/settings';
 import { activateTab, cycleTab, moveTab, openTab, useTabIds, useTabs } from '@/stores/tabs';
 import styles from './TabBar.module.css';
 
@@ -41,6 +42,13 @@ export function TabBar() {
                 label="New tab"
                 shortcut={shortcutLabel('newTab')}
                 onClick={() => openTab()}
+            />
+            <IconButton
+                icon={GearSix}
+                label="Settings"
+                shortcut={shortcutLabel('openSettings')}
+                className={styles.settings}
+                onClick={openSettings}
             />
         </div>
     );

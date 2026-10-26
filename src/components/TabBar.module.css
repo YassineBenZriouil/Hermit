@@ -64,3 +64,7 @@
 .close:focus-visible {
     opacity: 1;
 }
+
+.settings {
+    margin-inline-start: auto;
+}
