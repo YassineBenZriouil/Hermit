@@ -14,7 +14,8 @@ pub fn run() {
         .manage(pty::PtyManager::default())
         .setup(|app| {
             let dir = app.path().config_dir()?.join("hermit");
-            app.manage(config::ConfigState::open(dir)?);
+            app.manage(config::ConfigState::open(dir.clone())?);
+            app.manage(shells::ShellsState::open(&dir));
             config::watch(app.handle().clone())?;
             Ok(())
         })
@@ -25,6 +26,8 @@ pub fn run() {
             commands::pty::pty_kill,
             commands::pty::pty_ack,
             commands::pty::pty_foreground_process,
+            commands::shells::shells_detect,
+            commands::shells::shells_locations,
             commands::system::open_url,
             commands::config::config_load,
             commands::config::config_set,

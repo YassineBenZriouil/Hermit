@@ -3,6 +3,7 @@ import { closeWindow, ptyForegroundProcess } from '@/lib/ipc';
 import type { CommandId } from '@/lib/keybindings';
 import { askConfirm } from '@/stores/confirm';
 import { openSettings } from '@/stores/settings';
+import { openShellPicker, openShellsPanel } from '@/stores/shells';
 import { activateTab, cycleTab, getTab, moveTab, openTab, removeTab, useTabs } from '@/stores/tabs';
 
 const MAX_PROCESS_LABEL = 60;
@@ -77,6 +78,12 @@ export function runCommand(command: CommandId) {
             return;
         case 'openSettings':
             openSettings();
+            return;
+        case 'openShells':
+            openShellsPanel();
+            return;
+        case 'pickShell':
+            openShellPicker();
             return;
         default: {
             const tab = useTabs.getState().tabs[Number(command.replace('goToTab', '')) - 1];

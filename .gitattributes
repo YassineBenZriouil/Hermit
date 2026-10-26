@@ -1,0 +1,2 @@
+# LF everywhere, so Prettier and rustfmt checks pass on Windows checkouts too
+* text=auto eol=lf

@@ -107,7 +107,7 @@ export function TerminalView({ tabId }: { tabId: number }) {
     const [bellFlash, setBellFlash] = useState(false);
     const settings = useSettingsValue(all => all);
     const theme = useTerminalTheme();
-    const { status, restart } = usePty(term, tabId);
+    const { status, restart, dismissFallback } = usePty(term, tabId);
 
     useEffect(() => {
         const element = host.current;
@@ -289,6 +289,7 @@ export function TerminalView({ tabId }: { tabId: number }) {
                 status={status}
                 onRestart={restart}
                 onClose={() => void requestCloseTab(tabId)}
+                onDismissFallback={dismissFallback}
             />
         </div>
     );

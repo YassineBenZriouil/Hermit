@@ -68,3 +68,9 @@
 .settings {
     margin-inline-start: auto;
 }
+
+.newTab {
+    position: relative;
+    display: flex;
+    flex: none;
+}

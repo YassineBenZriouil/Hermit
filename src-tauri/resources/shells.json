@@ -1,0 +1,157 @@
+[
+    {
+        "id": "zsh",
+        "name": "zsh",
+        "license": "MIT-like",
+        "detect": {
+            "names": ["zsh"],
+            "version_args": ["--version"],
+            "version_regex": "zsh (\\d+\\.\\d+(?:\\.\\d+)?)"
+        }
+    },
+    {
+        "id": "bash",
+        "name": "bash",
+        "license": "GPL-3.0",
+        "detect": {
+            "names": ["bash"],
+            "version_args": ["--version"],
+            "version_regex": "version (\\d+\\.\\d+(?:\\.\\d+)?)"
+        }
+    },
+    {
+        "id": "sh",
+        "name": "sh",
+        "license": "varies",
+        "detect": { "names": ["sh"], "version_args": [] }
+    },
+    {
+        "id": "dash",
+        "name": "dash",
+        "license": "BSD-3-Clause",
+        "detect": { "names": ["dash"], "version_args": [] }
+    },
+    {
+        "id": "fish",
+        "name": "fish",
+        "license": "GPL-2.0",
+        "detect": {
+            "names": ["fish"],
+            "version_args": ["--version"],
+            "version_regex": "version (\\d+\\.\\d+(?:\\.\\d+)?)"
+        }
+    },
+    {
+        "id": "pwsh",
+        "name": "PowerShell",
+        "license": "MIT",
+        "detect": {
+            "names": ["pwsh"],
+            "version_args": ["--version"],
+            "version_regex": "PowerShell (\\d+\\.\\d+\\.\\d+)",
+            "paths": {
+                "macos": ["/usr/local/microsoft/powershell/*/pwsh"],
+                "windows": ["%ProgramFiles%\\PowerShell\\*\\pwsh.exe"],
+                "linux": ["/opt/microsoft/powershell/*/pwsh"]
+            }
+        }
+    },
+    {
+        "id": "powershell",
+        "name": "Windows PowerShell",
+        "license": "proprietary",
+        "detect": {
+            "names": [],
+            "version_args": [
+                "-NoLogo",
+                "-NoProfile",
+                "-Command",
+                "$PSVersionTable.PSVersion.ToString()"
+            ],
+            "version_regex": "(\\d+\\.\\d+\\.\\d+(?:\\.\\d+)?)",
+            "paths": {
+                "windows": ["%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"]
+            }
+        }
+    },
+    {
+        "id": "cmd",
+        "name": "Command Prompt",
+        "license": "proprietary",
+        "detect": {
+            "names": [],
+            "version_args": ["/d", "/c", "ver"],
+            "version_regex": "Version (\\d+(?:\\.\\d+)+)",
+            "paths": { "windows": ["%ComSpec%", "%SystemRoot%\\System32\\cmd.exe"] }
+        }
+    },
+    {
+        "id": "git-bash",
+        "name": "Git Bash",
+        "license": "GPL-3.0",
+        "args": ["--login", "-i"],
+        "detect": {
+            "names": [],
+            "version_args": ["--version"],
+            "version_regex": "version (\\d+\\.\\d+(?:\\.\\d+)?)",
+            "paths": {
+                "windows": [
+                    "%ProgramFiles%\\Git\\bin\\bash.exe",
+                    "%LOCALAPPDATA%\\Programs\\Git\\bin\\bash.exe",
+                    "%USERPROFILE%\\scoop\\apps\\git\\current\\bin\\bash.exe"
+                ]
+            }
+        }
+    },
+    {
+        "id": "nu",
+        "name": "Nushell",
+        "license": "MIT",
+        "detect": {
+            "names": ["nu"],
+            "version_args": ["--version"],
+            "version_regex": "(\\d+\\.\\d+\\.\\d+)"
+        }
+    },
+    {
+        "id": "ksh",
+        "name": "ksh",
+        "license": "EPL-2.0",
+        "detect": {
+            "names": ["ksh", "ksh93", "mksh"],
+            "version_args": ["--version"],
+            "version_regex": "(93[a-z+]*(?:/\\d+(?:\\.\\d+)*)?)"
+        }
+    },
+    {
+        "id": "tcsh",
+        "name": "tcsh",
+        "license": "BSD-3-Clause",
+        "detect": {
+            "names": ["tcsh"],
+            "version_args": ["--version"],
+            "version_regex": "tcsh (\\d+\\.\\d+\\.\\d+)"
+        }
+    },
+    {
+        "id": "elvish",
+        "name": "Elvish",
+        "license": "BSD-2-Clause",
+        "args": [],
+        "detect": {
+            "names": ["elvish"],
+            "version_args": ["-version"],
+            "version_regex": "(\\d+\\.\\d+\\.\\d+)"
+        }
+    },
+    {
+        "id": "xonsh",
+        "name": "xonsh",
+        "license": "BSD-2-Clause",
+        "detect": {
+            "names": ["xonsh"],
+            "version_args": ["--version"],
+            "version_regex": "(\\d+\\.\\d+\\.\\d+)"
+        }
+    }
+]

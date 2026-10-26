@@ -1,0 +1,55 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Hermit shell manifest",
+    "description": "Every shell Hermit knows (docs/ARCHITECTURE.md §5). Read by src-tauri/src/shells/manifest.rs.",
+    "type": "array",
+    "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "license", "detect"],
+        "properties": {
+            "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+            "name": { "type": "string", "minLength": 1 },
+            "license": { "type": "string", "minLength": 1 },
+            "args": {
+                "description": "Arguments the shell starts with; omitted means the OS's login arguments (-l on macOS).",
+                "type": "array",
+                "items": { "type": "string" }
+            },
+            "detect": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["names", "version_args"],
+                "properties": {
+                    "names": {
+                        "description": "Executable names looked up on PATH and in the OS's shell folders, without .exe.",
+                        "type": "array",
+                        "items": { "type": "string", "pattern": "^[A-Za-z0-9._+-]+$" }
+                    },
+                    "version_args": {
+                        "description": "Arguments that print the version; empty skips the version check.",
+                        "type": "array",
+                        "items": { "type": "string" }
+                    },
+                    "version_regex": {
+                        "description": "Finds the version in the check's output: the first capture group, else the whole match.",
+                        "type": "string"
+                    },
+                    "paths": {
+                        "description": "Extra absolute paths per OS. %VAR% expands environment variables, a leading ~ the home folder, and a * segment any folder name.",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "macos": { "$ref": "#/$defs/paths" },
+                            "windows": { "$ref": "#/$defs/paths" },
+                            "linux": { "$ref": "#/$defs/paths" }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "$defs": {
+        "paths": { "type": "array", "items": { "type": "string" } }
+    }
+}

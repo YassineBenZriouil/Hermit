@@ -9,7 +9,7 @@
         "preview": "vite preview",
         "tauri": "tauri",
         "app:build": "tauri build",
-        "app:run": "open src-tauri/target/release/bundle/macos/Hermit.app",
+        "app:run": "node -e \"const mac = process.platform === 'darwin'; require('child_process').spawn(mac ? 'open' : 'src-tauri/target/release/hermit', mac ? ['src-tauri/target/release/bundle/macos/Hermit.app'] : [], { detached: true, stdio: 'ignore' }).unref()\"",
         "app": "npm run app:build && npm run app:run",
         "typecheck": "tsc --noEmit",
         "lint": "eslint .",

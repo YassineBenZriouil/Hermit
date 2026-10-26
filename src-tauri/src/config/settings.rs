@@ -36,6 +36,10 @@ option_as_meta_left = false
 option_as_meta_right = false
 # ask before pasting more than one line
 confirm_multiline_paste = true
+# the shell new tabs open: an id from the Shells panel (such as "fish" or "wsl:Ubuntu") or an
+# absolute path; empty uses the system's default shell. This changes Hermit only, never your
+# login shell.
+default_shell = ""
 "#;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -83,6 +87,7 @@ pub struct Terminal {
     pub option_as_meta_left: bool,
     pub option_as_meta_right: bool,
     pub confirm_multiline_paste: bool,
+    pub default_shell: String,
 }
 
 impl Default for Terminal {
@@ -95,6 +100,7 @@ impl Default for Terminal {
             option_as_meta_left: false,
             option_as_meta_right: false,
             confirm_multiline_paste: true,
+            default_shell: String::new(),
         }
     }
 }

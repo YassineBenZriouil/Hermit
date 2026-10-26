@@ -18,6 +18,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use toml_edit::{DocumentMut, Item};
 
+use crate::shells;
 use settings::{DEFAULT_CONFIG, Settings};
 use theme::{Theme, ThemeIssue};
 
@@ -136,7 +137,15 @@ impl ConfigState {
 pub fn watch(app: AppHandle) -> notify::Result<()> {
     let (changed_tx, changed_rx) = mpsc::channel();
     let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-        if event.is_ok_and(|event| !matches!(event.kind, EventKind::Access(_))) {
+        // the shells cache lives here too, and writing it isn't a settings change
+        let settings_changed = |event: &notify::Event| {
+            !matches!(event.kind, EventKind::Access(_))
+                && !event
+                    .paths
+                    .iter()
+                    .all(|path| path.file_name() == Some(shells::CACHE_FILE.as_ref()))
+        };
+        if event.is_ok_and(|event| settings_changed(&event)) {
             let _ = changed_tx.send(());
         }
     })?;

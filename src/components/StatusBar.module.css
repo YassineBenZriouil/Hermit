@@ -10,3 +10,17 @@
     font-size: var(--text-caption);
     line-height: var(--leading-caption);
 }
+
+.shells {
+    margin-inline-start: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.shells:hover {
+    color: var(--text);
+}

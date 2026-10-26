@@ -9,20 +9,15 @@ import {
     ptyWrite,
     type SessionId,
 } from '@/lib/ipc';
-import { updateTab, useTabs } from '@/stores/tabs';
+import { getTab, updateTab, useTabs } from '@/stores/tabs';
 
 export type PtyStatus =
     | { kind: 'starting' }
-    | { kind: 'running'; shell: string }
+    /** `fallbackFrom`: Hermit's default shell setting, when that shell is missing and the
+     * system's default started instead. */
+    | { kind: 'running'; shell: string; fallbackFrom: string | null }
     | { kind: 'exited'; shell: string; code: number | null }
     | { kind: 'failed'; message: string };
-
-/** `/bin/zsh` → `zsh`, `C:\Program Files\PowerShell\7\pwsh.exe` → `pwsh`. */
-const shellName = (path: string) =>
-    path
-        .split(/[\\/]/)
-        .pop()
-        ?.replace(/\.exe$/i, '') || path;
 
 // writes after the shell exits are expected (keys typed before the exit notice shows)
 const ignoreGone = () => {};
@@ -67,6 +62,7 @@ export function usePty(term: Terminal | null, tabId: number) {
         void unlistenExit
             .then(() =>
                 ptySpawn({
+                    shell: getTab(tabId)?.shellId ?? undefined,
                     cols: term.cols,
                     rows: term.rows,
                     onOutput: bytes => term.write(bytes, () => ack(bytes.length)),
@@ -78,11 +74,15 @@ export function usePty(term: Terminal | null, tabId: number) {
                     return;
                 }
                 id = spawned.id;
-                shell = shellName(spawned.shell);
-                updateTab(tabId, { sessionId: id, shellName: shell });
+                shell = spawned.shellName;
+                updateTab(tabId, {
+                    sessionId: id,
+                    shellName: shell,
+                    shellId: spawned.shellId ?? getTab(tabId)?.shellId ?? null,
+                });
                 if (unackedBytes > 0) ack(unackedBytes);
                 if (exitedEarly.has(id)) exited(exitedEarly.get(id) ?? null);
-                else setStatus({ kind: 'running', shell });
+                else setStatus({ kind: 'running', shell, fallbackFrom: spawned.fallbackFrom });
                 if (useTabs.getState().activeId === tabId) term.focus();
             })
             .catch((error: unknown) => {
@@ -104,5 +104,10 @@ export function usePty(term: Terminal | null, tabId: number) {
         setAttempt(n => n + 1);
     };
 
-    return { status, restart };
+    const dismissFallback = () =>
+        setStatus(current =>
+            current.kind === 'running' ? { ...current, fallbackFrom: null } : current,
+        );
+
+    return { status, restart, dismissFallback };
 }

@@ -6,7 +6,8 @@ repository.
 Hermit is a cross-platform desktop terminal emulator and shell manager: Rust + Tauri 2 + React +
 xterm.js. The project docs are part of these rules: `docs/PROJECT.md` (the idea), `docs/PHASES.md` (the
 roadmap), and in `docs/`: `DESIGN.md`, `ARCHITECTURE.md`, `TECH_STACK.md`, `FEATURES.md`,
-`PERFORMANCE.md`, `COMPONENTIZE.md`, `UNVIBECODED.md`.
+`PERFORMANCE.md`, `COMPONENTIZE.md`, `UNVIBECODED.md`, `SHELL_INTEGRATION.md` (OSC 7 snippets
+for tab folder names).
 
 Always prioritise: clean, simple, reliable, scalable, maintainable.
 
@@ -25,7 +26,9 @@ Always prioritise: clean, simple, reliable, scalable, maintainable.
     owner's approval before any change.
 -   **Status / still to do**: `docs/PHASES.md` (10 phases). Phases 1 to 5 (foundations, PTY
     spike, Windows and Linux, tabs and terminal polish, themes and settings) implemented
-    2026-10-26, waiting for the owner's checks; next is phase 6. Version 1.0.0 (kept the same in
+    2026-10-26 and checked by the owner on macOS; on Windows they pass lint, typecheck, format,
+    clippy and `tauri build` but haven't been run yet. Phase 6 (shell detection and picker)
+    implemented 2026-10-26, waiting for the owner's checks; next is phase 7. Version 1.0.0 (kept the same in
     `package.json`, `src-tauri/Cargo.toml` and `tauri.conf.json`). The owner's logo is in
     `docs/brand/` (app icon and lockups); `src-tauri/icons/` is generated from
     `docs/brand/app-icon.png` with `npx tauri icon`.
@@ -37,7 +40,8 @@ Always prioritise: clean, simple, reliable, scalable, maintainable.
 ```bash
 nvm use                                   # Node 24 (.nvmrc); Rust is pinned by rust-toolchain.toml
 npm run tauri dev                         # Vite on :1420 + the Rust app (owner runs it, see Working together)
-npm run app:build / app:run / app       # release build (.app + .dmg) / open the built Hermit.app (macOS) / both
+npm run app:build / app:run / app       # release build / open the built app / both
+                                          # (macOS: .app + .dmg; Windows: .msi + NSIS setup .exe)
 npm run lint && npm run typecheck         # ESLint (strict TS + react-hooks) and tsc --noEmit
 npm run format                            # Prettier; npm run format:check is what CI runs
 cd src-tauri && cargo fmt && cargo clippy --all-targets -- -D warnings
@@ -48,9 +52,14 @@ cd src-tauri && cargo fmt && cargo clippy --all-targets -- -D warnings
 CI (`.github/workflows/ci.yml`) runs all of the above on macOS, Windows and Ubuntu 22.04, then
 `npx tauri build` (unsigned) and uploads the installers.
 
+Line endings are LF on every OS (`.gitattributes`); a Windows checkout that predates it needs
+LF restored or Prettier fails on every file. If `vite build` or `tauri` can't find a
+`*-win32-x64-msvc` native module, the npm install skipped it: rerun `npm ci --prefer-online`.
+
 -   **Two halves talking over Tauri IPC.** The webview (`src/`, React) draws the chrome and,
     from phase 2, one xterm.js instance per pane. The Rust side (`src-tauri/src/`) owns every OS
-    call: PTYs (`pty/`), shell detection and install (`shells/`), config and themes (`config/`),
+    call: PTYs (`pty/`), shell detection and install (`shells/`, driven by the data in
+    `resources/shells.json`), config and themes (`config/`),
     and per-OS code behind one trait (`platform/`, the only place `cfg(target_os)` may appear).
     `commands/` stays thin: validate input, call a module, map the error.
 -   **Every `invoke` lives in `src/lib/ipc.ts`.** ESLint (`eslint.config.js`) blocks

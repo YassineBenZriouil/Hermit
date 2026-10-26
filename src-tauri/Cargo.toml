@@ -25,6 +25,7 @@ toml = "1.1.8"
 toml_edit = "0.25.17"
 notify = "8.2.1"
 fontdb = "0.24.0"
+regex = "1.13.1"
 
 [lints.rust]
 unsafe_code = "deny"

@@ -1,6 +1,7 @@
 import { WarningCircle } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { openShellPicker, openShellsPanel } from '@/stores/shells';
 import styles from './SessionNotice.module.css';
 import type { PtyStatus } from './usePty';
 
@@ -8,11 +9,32 @@ type SessionNoticeProps = {
     status: PtyStatus;
     onRestart: () => void;
     onClose: () => void;
+    onDismissFallback: () => void;
 };
 
-/** What the pane says when no shell is running: starting, exited, or failed to start. */
-export function SessionNotice({ status, onRestart, onClose }: SessionNoticeProps) {
-    if (status.kind === 'running') return null;
+/** What the pane says when no shell is running (starting, exited, failed to start), or when
+ * Hermit's default shell was missing and the system's opened instead. */
+export function SessionNotice({
+    status,
+    onRestart,
+    onClose,
+    onDismissFallback,
+}: SessionNoticeProps) {
+    if (status.kind === 'running') {
+        if (!status.fallbackFrom) return null;
+        return (
+            <section className={styles.notice} aria-live="polite" aria-label="Shell status">
+                <p className={styles.message}>
+                    Couldn't find {status.fallbackFrom}, Hermit's default shell, so {status.shell}{' '}
+                    opened instead.
+                </p>
+                <div className={styles.actions}>
+                    <Button onClick={openShellsPanel}>Pick a default shell</Button>
+                    <Button onClick={onDismissFallback}>Dismiss</Button>
+                </div>
+            </section>
+        );
+    }
 
     if (status.kind === 'starting') {
         return (
@@ -40,6 +62,9 @@ export function SessionNotice({ status, onRestart, onClose }: SessionNoticeProps
                 <Button variant="primary" onClick={onRestart} autoFocus>
                     {status.kind === 'failed' ? 'Try again' : 'Restart shell'}
                 </Button>
+                {status.kind === 'failed' && (
+                    <Button onClick={openShellPicker}>Pick another shell</Button>
+                )}
                 <Button onClick={onClose}>Close tab</Button>
             </div>
         </section>

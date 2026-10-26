@@ -70,8 +70,13 @@ user types ─► xterm.onData ─► invoke('pty_write', {id, data}) ─► Pty
 xterm.write(bytes) ◄─ Channel.onmessage ◄─ reader thread (batches ≤ 8 ms / 64 KB) ◄─ PTY master
 ```
 
-- **`pty_spawn({ shell?, cwd?, cols, rows, output })` → `{ id, shell }`.** Rust opens the PTY
-  at the given size and spawns the shell (default: `$SHELL`, login shell on macOS) with
+- **`pty_spawn({ shell?, cwd?, cols, rows, output })` →
+  `{ id, shell, shellId, shellName, fallbackFrom }`.** `shell` is a detected shell's id or an
+  absolute path; Rust resolves it to a path and arguments (§4), so the webview never passes
+  arguments. Without `shell` it uses `terminal.default_shell`, else the system's default
+  (`$SHELL`); a default that isn't installed falls back to the system's and comes back as
+  `fallbackFrom`. Rust opens the PTY
+  at the given size and spawns the shell (login shell on macOS unless the manifest gives `args`) with
   `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=Hermit`, and `LANG` when unset.
   `args` and `env` arrive with profiles (phase 8).
 - **Output:** a reader thread reads the master in 64 KB chunks into a bounded queue; a batcher
@@ -94,9 +99,20 @@ xterm.write(bytes) ◄─ Channel.onmessage ◄─ reader thread (batches ≤ 8 
 
 ## 4. Shell detection
 
-`detect()` returns `Vec<DetectedShell { id, name, path, version, source }>`. It runs on first
-launch, on "Rescan", and after an install. Results are cached in the config dir with the mtime
-of each path.
+`shells_detect(force)` returns `Vec<DetectedShell { id, name, path, args, version, problem,
+source, systemDefault, mtime }>` and emits `shells-updated` with the same list;
+`shells_locations()` lists where it looks, for the loading state. It runs on launch, on "Rescan"
+(`force`), and after an install. Results are cached in `<config dir>/shells-cache.json`; without
+`force`, a shell whose path and mtime match the cache keeps its cached version (the config watcher
+ignores this file).
+
+- **Ids:** the manifest id (`zsh`), `id:path` for a second copy of the same shell, `wsl:<distro>`
+  for WSL. `terminal.default_shell` and `pty_spawn` take an id or an absolute path.
+- **Dedupe:** symlinks resolved; one entry per real file, keeping the shortest path. The system
+  default comes first, then manifest order, then WSL distros.
+- **Per-OS code** (`platform/`): `shell_dirs` (Homebrew, Nix; Scoop shims, winget links),
+  `listed_shells` (`/etc/shells`), `wsl`, `is_launcher_alias` (`System32\bash.exe` is skipped:
+  each distro is listed instead), `hide_console` (no console window for version checks).
 
 | OS | Where it looks |
 | --- | --- |
@@ -104,7 +120,10 @@ of each path.
 | Windows | `cmd.exe` (`%ComSpec%`), `powershell.exe`, `pwsh.exe` on `PATH` and under `Program Files\PowerShell\*`, Git Bash (`Program Files\Git\bin\bash.exe`), WSL distros from `wsl.exe -l -q` (UTF-16LE output), `nu`, `fish` on `PATH` |
 
 - **Version:** runs the manifest's version command (`bash --version`, `$PSVersionTable`…) with a
-  2 s timeout, in parallel. A shell whose version check fails is still listed, version blank.
+  2 s timeout, in parallel, directly (no shell in between), only for paths found in known
+  locations under manifest names. A shell whose check fails is still listed with the version
+  blank and the reason in `problem`. WSL distros (`wsl.exe -l -q`, UTF-16LE) get no version check;
+  Docker Desktop's internal distros are skipped.
 - Detection is read-only. It never changes the system default shell (`PROJECT.md` §10).
 
 ---
@@ -118,7 +137,12 @@ of each path.
   "id": "fish",
   "name": "fish",
   "license": "GPL-2.0",
-  "detect": { "names": ["fish"], "version_args": ["--version"] },
+  "detect": {
+    "names": ["fish"],
+    "version_args": ["--version"],
+    "version_regex": "version (\\d+\\.\\d+(?:\\.\\d+)?)",
+    "paths": { "windows": ["%ProgramFiles%\\fish\\fish.exe"] }
+  },
   "install": {
     "macos":   [{ "via": "brew",   "package": "fish" }],
     "windows": [{ "via": "winget", "package": "fish.fish" }],
@@ -128,6 +152,11 @@ of each path.
 }
 ```
 
+- **Detect fields:** `names` are looked up on `PATH` and in the OS's shell folders (`.exe` added
+  on Windows); `version_args` empty skips the check; `version_regex` takes its first group, else
+  the whole match; `paths` per OS expand `%VAR%`, a leading `~` and `*` folder segments. An
+  optional top-level `args` replaces the OS's login arguments (Git Bash: `--login -i`; Elvish has
+  no `-l`). The format is `resources/shells.schema.json`.
 - **Thin wrapper:** Hermit builds the package-manager command and **runs it in a visible
   terminal pane**. The user sees the real output, and `sudo` / UAC prompts happen where they
   normally do. Hermit never stores a password or asks for admin rights on its own.

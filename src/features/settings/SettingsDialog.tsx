@@ -10,6 +10,7 @@ import { ToggleField } from '@/components/ui/ToggleField';
 import { configOpen, monospaceFonts, type Settings } from '@/lib/ipc';
 import { isMac, shortcutList } from '@/lib/keybindings';
 import { closeSettings, setSetting, useSettings, useSnapshot } from '@/stores/settings';
+import { isHermitDefault, useShells } from '@/stores/shells';
 import styles from './SettingsDialog.module.css';
 
 type Appearance = Settings['appearance'];
@@ -50,6 +51,7 @@ export function SettingsDialog() {
     const saveError = useSettings(state => state.saveError);
     const { settings, error, themes, themeIssues, path } = useSnapshot();
     const fonts = useMonospaceFonts(open);
+    const shells = useShells(state => state.shells);
     const appearance = settings.appearance;
     const terminal = settings.terminal;
 
@@ -72,6 +74,13 @@ export function SettingsDialog() {
         value: family,
         label: family,
     }));
+    const defaultShell = settings.terminal.default_shell;
+    const shellMissing = defaultShell !== '' && !shells.some(s => isHermitDefault(s, defaultShell));
+    const shellOptions: SelectOption<string>[] = [
+        { value: '', label: "Same as the system's" },
+        ...shells.map(shell => ({ value: shell.id, label: shell.name })),
+        ...(shellMissing ? [{ value: defaultShell, label: `${defaultShell} (not found)` }] : []),
+    ];
     const where = error?.line
         ? ` on line ${error.line}${error.column ? `, column ${error.column}` : ''}`
         : '';
@@ -193,6 +202,13 @@ export function SettingsDialog() {
                 <h3 id="settings-terminal" className={styles.heading}>
                     Terminal
                 </h3>
+                <SelectField
+                    label="Default shell"
+                    description="The shell new tabs open. Changes Hermit only, never your login shell."
+                    value={defaultShell}
+                    options={shellOptions}
+                    onChange={value => setSetting('terminal', 'default_shell', value)}
+                />
                 <SelectField
                     label="Cursor"
                     value={terminal.cursor_style}

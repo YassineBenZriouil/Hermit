@@ -1,9 +1,11 @@
-import { GearSix, Plus, X } from '@phosphor-icons/react';
+import { CaretDown, GearSix, Plus, X } from '@phosphor-icons/react';
 import { useEffect, useRef, type DragEvent, type KeyboardEvent } from 'react';
+import { ShellPicker } from '@/components/ShellPicker';
 import { IconButton } from '@/components/ui/IconButton';
 import { requestCloseTab, selectTab } from '@/features/tabs/actions';
 import { shortcutLabel } from '@/lib/keybindings';
 import { openSettings } from '@/stores/settings';
+import { openShellPicker, useShells } from '@/stores/shells';
 import { activateTab, cycleTab, moveTab, openTab, useTabIds, useTabs } from '@/stores/tabs';
 import styles from './TabBar.module.css';
 
@@ -16,6 +18,7 @@ const focusTab = (id: number) => document.getElementById(`tab-${id}`)?.focus();
 
 export function TabBar() {
     const ids = useTabIds();
+    const pickerOpen = useShells(state => state.pickerOpen);
 
     // arrow keys move between tabs without leaving the tab list (WAI-ARIA tabs pattern)
     const onKeyDown = (event: KeyboardEvent) => {
@@ -37,12 +40,22 @@ export function TabBar() {
                     <TabItem key={id} id={id} index={index} />
                 ))}
             </div>
-            <IconButton
-                icon={Plus}
-                label="New tab"
-                shortcut={shortcutLabel('newTab')}
-                onClick={() => openTab()}
-            />
+            <div className={styles.newTab}>
+                <IconButton
+                    icon={Plus}
+                    label="New tab"
+                    shortcut={shortcutLabel('newTab')}
+                    onClick={() => openTab()}
+                />
+                <IconButton
+                    icon={CaretDown}
+                    label="Open a shell in a new tab"
+                    shortcut={shortcutLabel('pickShell')}
+                    aria-expanded={pickerOpen}
+                    onClick={openShellPicker}
+                />
+                {pickerOpen && <ShellPicker />}
+            </div>
             <IconButton
                 icon={GearSix}
                 label="Settings"

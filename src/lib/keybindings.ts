@@ -16,6 +16,8 @@ export type CommandId =
     | 'paste'
     | 'find'
     | 'openSettings'
+    | 'openShells'
+    | 'pickShell'
     | `goToTab${Digit}`;
 
 /** `key` is compared with `KeyboardEvent.key` (letters, so it follows the layout), `code` with
@@ -76,6 +78,17 @@ const bindings: Binding[] = [
         other: { key: 'f', ctrl: true, shift: true },
     },
     {
+        command: 'openShells',
+        mac: { key: 's', meta: true, shift: true },
+        other: { key: 's', ctrl: true, shift: true },
+    },
+    // Ctrl+Shift+T is already New tab off macOS; Ctrl+Shift+Space matches Windows Terminal
+    {
+        command: 'pickShell',
+        mac: { key: 't', meta: true, shift: true },
+        other: { code: 'Space', ctrl: true, shift: true },
+    },
+    {
         command: 'openSettings',
         mac: { code: 'Comma', meta: true },
         other: { code: 'Comma', ctrl: true },
@@ -106,6 +119,7 @@ const keyNames: Record<string, string> = {
     BracketRight: ']',
     PageUp: 'PgUp',
     PageDown: 'PgDn',
+    Space: 'Space',
 };
 
 /** Human label for a command's shortcut on this OS, such as `⌘T` or `Ctrl+Shift+T`. */
@@ -140,6 +154,8 @@ const commandTitles: Record<Exclude<CommandId, `goToTab${Digit}`>, string> = {
     paste: 'Paste',
     find: 'Find',
     openSettings: 'Settings',
+    openShells: 'Shells',
+    pickShell: 'Open a shell in a new tab',
 };
 
 /** Every shortcut as `{ title, keys }`, for the read-only list in Settings. */

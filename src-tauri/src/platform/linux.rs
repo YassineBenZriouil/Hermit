@@ -33,6 +33,24 @@ impl Platform for Linux {
             .to_string();
         (!args.is_empty()).then_some(args)
     }
+
+    fn manifest_key(&self) -> &'static str {
+        "linux"
+    }
+
+    /// Homebrew on Linux (shared, then per user), then Nix.
+    fn shell_dirs(&self) -> Vec<(PathBuf, &'static str)> {
+        let mut dirs = vec![
+            (PathBuf::from("/home/linuxbrew/.linuxbrew/bin"), "Homebrew"),
+            (super::home_dir().join(".linuxbrew/bin"), "Homebrew"),
+        ];
+        dirs.extend(unix::nix_dirs());
+        dirs
+    }
+
+    fn listed_shells(&self) -> Vec<PathBuf> {
+        unix::listed_shells()
+    }
 }
 
 fn passwd_shell() -> Option<PathBuf> {

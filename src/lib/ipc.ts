@@ -10,6 +10,12 @@ export type Spawned = {
     id: SessionId;
     /** Absolute path of the shell that was started. */
     shell: string;
+    /** The detected shell's id, so a restart runs the same shell. */
+    shellId: string | null;
+    shellName: string;
+    /** Hermit's default shell setting, when it named a shell that isn't installed and the
+     * system's default started instead. */
+    fallbackFrom: string | null;
 };
 
 export type PtyExit = {
@@ -22,7 +28,7 @@ type SpawnOptions = {
     cols: number;
     rows: number;
     onOutput: (bytes: Uint8Array) => void;
-    /** Absolute path; the OS default shell when omitted. */
+    /** A detected shell's id or an absolute path; Hermit's default shell when omitted. */
     shell?: string;
     /** Absolute path; the home folder when omitted. */
     cwd?: string;
@@ -57,6 +63,35 @@ export function onPtyExit(handler: (exit: PtyExit) => void): Promise<UnlistenFn>
 /** Command line of the program running in the foreground, or `null` when it's just the shell. */
 export function ptyForegroundProcess(id: SessionId): Promise<string | null> {
     return invoke('pty_foreground_process', { id });
+}
+
+export type DetectedShell = {
+    /** The manifest id (`zsh`), `id:path` for a second copy, or `wsl:<distro>`. */
+    id: string;
+    name: string;
+    path: string;
+    version: string | null;
+    /** Why the version check failed; the shell is still listed and openable. */
+    problem: string | null;
+    /** Where it was found: `/etc/shells`, `PATH`, `Homebrew`, `WSL`… */
+    source: string;
+    /** The shell the OS starts for this user. */
+    systemDefault: boolean;
+};
+
+/** Finds installed shells; `force` (Rescan) checks every version again. */
+export function shellsDetect(force: boolean): Promise<DetectedShell[]> {
+    return invoke('shells_detect', { force });
+}
+
+/** The folders and files detection looks at. */
+export function shellsLocations(): Promise<string[]> {
+    return invoke('shells_locations');
+}
+
+/** Fires after each detection. */
+export function onShellsUpdated(handler: (shells: DetectedShell[]) => void): Promise<UnlistenFn> {
+    return listen<DetectedShell[]>('shells-updated', event => handler(event.payload));
 }
 
 /** Opens an http, https or file link with the OS's default app. */
@@ -99,6 +134,8 @@ export type Settings = {
         option_as_meta_left: boolean;
         option_as_meta_right: boolean;
         confirm_multiline_paste: boolean;
+        /** A detected shell's id or an absolute path; empty uses the system's default shell. */
+        default_shell: string;
     };
 };
 

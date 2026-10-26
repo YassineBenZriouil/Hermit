@@ -1,7 +1,7 @@
 //! Per-OS code behind one trait (ARCHITECTURE.md §1). The only place `cfg(target_os)` may appear.
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::thread;
 
@@ -53,6 +53,32 @@ pub trait Platform {
 
     /// Command line of the PTY's foreground process when it isn't the shell (`shell_pid`).
     fn foreground_process(&self, master: &dyn MasterPty, shell_pid: Option<u32>) -> Option<String>;
+
+    /// This OS's key in the per-OS lists of `shells.json`.
+    fn manifest_key(&self) -> &'static str;
+
+    /// Folders searched for shells besides `PATH`, each with where it comes from.
+    fn shell_dirs(&self) -> Vec<(PathBuf, &'static str)> {
+        Vec::new()
+    }
+
+    /// Shells the OS lists itself (`/etc/shells`).
+    fn listed_shells(&self) -> Vec<PathBuf> {
+        Vec::new()
+    }
+
+    /// Executables that look like a shell but launch one listed another way.
+    fn is_launcher_alias(&self, _path: &Path) -> bool {
+        false
+    }
+
+    /// `wsl.exe`, when this OS can have WSL distros.
+    fn wsl(&self) -> Option<PathBuf> {
+        None
+    }
+
+    /// Keeps a helper process (version checks) from opening a console window.
+    fn hide_console(&self, _command: &mut Command) {}
 }
 
 /// Starts `command` and reaps it in the background so no zombie is left behind.

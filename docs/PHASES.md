@@ -398,6 +398,17 @@ in one place, and opens any of them in a new tab.
 
 **Depends on:** phase 5.
 
+**Status (2026-10-26):** implemented, waiting for the owner's checks. Nothing was run or tested,
+and the **Tests** list is the owner's, including the manifest-validation test
+(`shells::manifest::parse` is the function to call). Built and clippy-clean on Windows only;
+the macOS and Linux paths (`/etc/shells`, Homebrew, Nix) haven't been compiled locally. Owner
+decisions: the `regex` crate for `version_regex`; the picker is `Ctrl+Shift+Space` on Windows and
+Linux (`Ctrl+Shift+T` is already New tab there). Notes: the manifest gained an optional `args`
+(Git Bash `--login -i`; Elvish has no `-l`); sh and dash have no version flag, so their version
+stays blank; `default_shell` lives in `[terminal]`; the cache is
+`<config dir>/shells-cache.json`; "Pick another shell" on a failed pane opens the picker for a new
+tab rather than replacing the failed one.
+
 ### Tasks
 
 **Manifest (`resources/shells.json`)**

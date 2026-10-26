@@ -44,12 +44,6 @@ pub enum PtyError {
     Io(String),
 }
 
-#[derive(Serialize)]
-pub struct Spawned {
-    pub id: SessionId,
-    pub shell: String,
-}
-
 #[derive(Clone, Serialize)]
 struct PtyExit {
     id: SessionId,
@@ -110,21 +104,21 @@ pub struct PtyManager {
 }
 
 impl PtyManager {
-    /// Starts `shell` (or the OS default) in a new PTY and streams its output to `output`.
+    /// Starts `shell` with `args` (`None`: the OS's login arguments) in a new PTY and streams its
+    /// output to `output`.
+    #[allow(clippy::too_many_arguments)] // one per pty_spawn argument
     pub fn spawn(
         &self,
         app: AppHandle,
-        shell: Option<PathBuf>,
+        shell: PathBuf,
+        args: Option<Vec<String>>,
         cwd: Option<PathBuf>,
         cols: u16,
         rows: u16,
         output: Channel<InvokeResponseBody>,
-    ) -> Result<Spawned, PtyError> {
+    ) -> Result<SessionId, PtyError> {
         let size = grid(cols, rows)?;
-        let shell = match shell {
-            Some(path) => existing_absolute(path)?,
-            None => OS.default_shell(),
-        };
+        let shell = existing_absolute(shell)?;
         let cwd = match cwd {
             Some(path) => existing_absolute(path)?,
             None => platform::home_dir(),
@@ -142,7 +136,10 @@ impl PtyManager {
             })
         })?;
         let mut cmd = CommandBuilder::new(&shell);
-        cmd.args(OS.login_args());
+        match args {
+            Some(args) => cmd.args(args),
+            None => cmd.args(OS.login_args()),
+        }
         cmd.cwd(&cwd);
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
@@ -184,10 +181,7 @@ impl PtyManager {
             let _ = app.emit(EXIT_EVENT, PtyExit { id, code });
         });
 
-        Ok(Spawned {
-            id,
-            shell: shell_name,
-        })
+        Ok(id)
     }
 
     pub fn write(&self, id: SessionId, data: &[u8]) -> Result<(), PtyError> {

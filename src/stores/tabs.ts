@@ -6,6 +6,9 @@ export type Tab = {
     id: number;
     /** `null` while the shell is starting or after it exited. */
     sessionId: SessionId | null;
+    /** The shell this tab runs: a detected shell's id or a path; `null` until a default-shell tab
+     * has started, so a restart runs the same shell. */
+    shellId: string | null;
     shellName: string;
     /** Set by the program through OSC 0 / 2; empty when it never set one. */
     title: string;
@@ -18,9 +21,10 @@ export type Tab = {
 type TabsState = { tabs: Tab[]; activeId: number };
 
 let nextId = 1;
-const createTab = (): Tab => ({
+const createTab = (shellId: string | null = null): Tab => ({
     id: nextId++,
     sessionId: null,
+    shellId,
     shellName: '',
     title: '',
     cwd: '',
@@ -37,8 +41,9 @@ export const useTabIds = () => useTabs(useShallow(state => state.tabs.map(tab =>
 
 export const getTab = (id: number) => useTabs.getState().tabs.find(tab => tab.id === id);
 
-export function openTab(): number {
-    const tab = createTab();
+/** Opens a tab running `shellId`, or Hermit's default shell. */
+export function openTab(shellId: string | null = null): number {
+    const tab = createTab(shellId);
     useTabs.setState(state => ({ tabs: [...state.tabs, tab], activeId: tab.id }));
     return tab.id;
 }

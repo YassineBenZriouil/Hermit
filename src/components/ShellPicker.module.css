@@ -1,0 +1,80 @@
+.picker {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-start: 0;
+    z-index: var(--z-menu);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    width: calc(var(--palette-max-width) / 2);
+    padding: var(--space-2);
+    border: var(--rule) solid var(--control);
+    border-radius: var(--radius);
+    background: var(--raised);
+    color: var(--text);
+}
+
+.label {
+    font-weight: var(--weight-semibold);
+}
+
+.filter {
+    min-height: var(--space-8);
+    padding-inline: var(--space-2);
+    border: var(--rule) solid var(--control);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+}
+
+.list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-height: calc(var(--palette-max-width) / 2);
+    overflow-y: auto;
+}
+
+.option {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    padding-block: var(--space-1);
+    padding-inline: var(--space-2);
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+
+.option[aria-selected='true'] {
+    background: var(--surface);
+    outline: var(--rule) solid var(--accent-text);
+}
+
+.name {
+    flex: none;
+    font-family: var(--font-mono);
+}
+
+.version,
+.path,
+.note {
+    color: var(--text-muted);
+}
+
+.version,
+.path {
+    font-size: var(--text-caption);
+    line-height: var(--leading-caption);
+}
+
+.version {
+    flex: none;
+}
+
+.path {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

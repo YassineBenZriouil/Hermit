@@ -47,9 +47,15 @@ interrupts `sleep 100`; resizing during `htop` redraws without garbage.
 
 ## 4. Shell detection and picker (phase 6)
 
-- Shells panel (`⌘⇧S`) lists every detected shell: name, version, path, and whether it's the
-  Hermit default.
-- New-tab dropdown and `⌘⇧T` picker open a tab in any detected shell.
+- Shells panel (`⌘⇧S` / `Ctrl+Shift+S`, or "Shells" in the status bar) lists every detected
+  shell: name, version, path, where it was found, and whether it's the system or Hermit default.
+- New-tab dropdown (`▾` next to `+`) and the `⌘⇧T` picker (`Ctrl+Shift+Space` on Windows and
+  Linux, where `Ctrl+Shift+T` is New tab) open a tab in any detected shell: type to filter,
+  arrow keys, Enter.
+- Each tab remembers its shell; "Restart shell" runs the same one. The status bar shows its
+  version.
+- `terminal.default_shell` (a shell id or an absolute path; also in Settings) picks the shell new
+  tabs open. When it's missing, the system's default opens and the pane says so.
 - "Set as Hermit default" changes only Hermit's setting, never the system login shell. The UI
   says so.
 - Windows: WSL distros appear as shells (`Ubuntu (WSL)`), launched with `wsl.exe -d <name>`.

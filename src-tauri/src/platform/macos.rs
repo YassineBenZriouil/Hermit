@@ -41,4 +41,22 @@ impl Platform for MacOs {
         let args = String::from_utf8_lossy(&output.stdout).trim().to_string();
         (!args.is_empty()).then_some(args)
     }
+
+    fn manifest_key(&self) -> &'static str {
+        "macos"
+    }
+
+    /// Homebrew on Apple silicon, then on Intel, then Nix.
+    fn shell_dirs(&self) -> Vec<(PathBuf, &'static str)> {
+        let mut dirs = vec![
+            (PathBuf::from("/opt/homebrew/bin"), "Homebrew"),
+            (PathBuf::from("/usr/local/bin"), "Homebrew"),
+        ];
+        dirs.extend(unix::nix_dirs());
+        dirs
+    }
+
+    fn listed_shells(&self) -> Vec<PathBuf> {
+        unix::listed_shells()
+    }
 }

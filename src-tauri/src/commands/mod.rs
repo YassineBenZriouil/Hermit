@@ -2,6 +2,7 @@
 
 pub mod config;
 pub mod pty;
+pub mod shells;
 pub mod system;
 
 use serde::{Serialize, Serializer};

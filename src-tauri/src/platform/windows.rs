@@ -1,14 +1,14 @@
 use std::env;
 use std::io;
 use std::os::windows::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use portable_pty::MasterPty;
 
 use super::{Platform, spawn_detached};
 
-/// Keeps rundll32 from flashing a console window.
+/// Keeps rundll32 and version checks from flashing a console window.
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 pub struct Windows;
@@ -53,6 +53,43 @@ impl Platform for Windows {
         _shell_pid: Option<u32>,
     ) -> Option<String> {
         None
+    }
+
+    fn manifest_key(&self) -> &'static str {
+        "windows"
+    }
+
+    fn shell_dirs(&self) -> Vec<(PathBuf, &'static str)> {
+        let mut dirs = Vec::new();
+        if let Some(home) = env::var_os("USERPROFILE") {
+            dirs.push((PathBuf::from(home).join(r"scoop\shims"), "Scoop"));
+        }
+        if let Some(local) = env::var_os("LOCALAPPDATA") {
+            dirs.push((
+                PathBuf::from(local).join(r"Microsoft\WinGet\Links"),
+                "winget",
+            ));
+        }
+        dirs
+    }
+
+    /// `System32\bash.exe` starts the default WSL distro, which is listed by name instead.
+    fn is_launcher_alias(&self, path: &Path) -> bool {
+        let system32 = env::var_os("SystemRoot").map(|root| PathBuf::from(root).join("System32"));
+        path.file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case("bash.exe"))
+            && path
+                .parent()
+                .zip(system32)
+                .is_some_and(|(dir, system32)| dir.as_os_str().eq_ignore_ascii_case(&system32))
+    }
+
+    fn wsl(&self) -> Option<PathBuf> {
+        under_env("SystemRoot", r"System32\wsl.exe")
+    }
+
+    fn hide_console(&self, command: &mut Command) {
+        command.creation_flags(CREATE_NO_WINDOW);
     }
 }
 
