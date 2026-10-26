@@ -60,7 +60,7 @@ Follow the project's existing structure first. If there isn't one:
 - The same fetch, query key, endpoint string, or response mapping written in more than one component.
 - The same validation rule written twice (once on the client form, once in a helper). One rule, imported.
 - Hard-coded copy, numbers, or colors that already exist as a constant or token.
-- Dead code: unused components, props, exports, variants, CSS, and commented-out blocks. Delete them. Git has the history.
+- Dead code: unused components, props, exports, variants, styles, and commented-out blocks. Delete them. Git has the history.
 - "Utils" files that collect unrelated functions. Group helpers by what they're about.
 - Re-implementing what an installed library or the platform already does (date formatting, debounce, deep clone, class merging).
 
@@ -81,7 +81,7 @@ Every shared component:
 
 - Has one job you can say in one sentence.
 - Takes typed props with sensible defaults. No `any`.
-- Accepts `className` (or the project's equivalent) for layout from the parent, and passes through native attributes where it renders a native element.
+- Accepts the project's style or class pass-through for layout from the parent, and passes through native attributes where it renders a native element.
 - Owns all its states (loading, empty, error, disabled) instead of making each caller rebuild them.
 - Is accessible on its own: labels, roles, focus. Callers shouldn't have to patch it.
 - Has a test or story if it holds logic (a branch, a loop, a parser, a formatter).
@@ -90,7 +90,7 @@ Every shared component:
 
 - Prefer `children` and slots (`header`, `footer`, `actions`) over props that describe layout.
 - Prefer small pieces that combine (`Card`, `CardHeader`, `CardContent`) over one component with a config object.
-- Follow the library's composition style (for example `render` in Base UI, `asChild` in Radix) rather than wrapping elements in extra divs.
+- Follow the UI library's documented composition style rather than wrapping elements in extra containers.
 
 ## 9. When editing existing code
 
@@ -118,17 +118,17 @@ npx jscpd src --min-lines 6 --reporters console
 # unused files, exports, and dependencies
 npx knip
 
-# long files that are probably god components
-find src -name '*.tsx' -exec wc -l {} + | sort -rn | awk '$1 > 200' | head
+# long files that are probably god components (adapt the extension)
+find src -type f -exec wc -l {} + | sort -rn | awk '$1 > 200' | head
 
-# long class strings repeated across files
-rg -o -N 'className="[^"]{60,}"' src | sort | uniq -cd | sort -rn | head
+# long style or class strings repeated across files
+rg -o -N '"[^"]{60,}"' src | sort | uniq -cd | sort -rn | head
 
-# hard-coded endpoints and storage keys outside constants
-rg -n "fetch\(['\"]|localStorage\.(get|set)Item\(['\"]" src
+# hard-coded URLs outside the endpoints / constants files
+rg -n "['\"]https?://" src
 
-# commented-out code
-rg -n '^\s*//\s*(const|let|function|return|import|<)' src
+# commented-out code (adapt the comment marker and keywords to the language)
+rg -n '^\s*(//|#)\s*(const|let|var|def|function|return|import|class|<)' src
 ```
 
 ## 11. Maintenance
