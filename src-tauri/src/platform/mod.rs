@@ -79,6 +79,9 @@ pub trait Platform {
 
     /// Keeps a helper process (version checks) from opening a console window.
     fn hide_console(&self, _command: &mut Command) {}
+
+    /// The OS name and version for diagnostics ("macOS 15.1", "Ubuntu 24.04 LTS").
+    fn os_version(&self) -> String;
 }
 
 /// Starts `command` and reaps it in the background so no zombie is left behind.

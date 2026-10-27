@@ -70,6 +70,9 @@
 
     /* layout */
     --palette-max-width: 640px;
+    /* DESIGN.md §6: the palette sits at 20% of the window height */
+    --palette-offset: 20vh;
+    --palette-max-height: 60vh;
     --prose-max-width: 64ch;
 }
 

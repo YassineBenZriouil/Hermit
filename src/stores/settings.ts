@@ -3,11 +3,17 @@ import { create } from 'zustand';
 import {
     configLoad,
     configSet,
+    configSetProfiles,
+    configSetSnippets,
     onConfigChanged,
     type ConfigSnapshot,
+    type FolderRule,
+    type Profile,
     type Settings,
+    type Snippet,
     type ThemeInfo,
 } from '@/lib/ipc';
+import { setKeybindingOverrides } from '@/lib/keybindings';
 
 type SettingsState = {
     /** `null` only until `initSettings` has run, which `main.tsx` awaits before rendering. */
@@ -40,6 +46,11 @@ export const closeSettings = () => useSettings.setState({ open: false });
 const SAVE_DELAY_MS = 200;
 const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
+// shortcuts follow config.toml; the keybinding table reads them on every key press
+useSettings.subscribe(state => {
+    if (state.snapshot) setKeybindingOverrides(state.snapshot.settings.keybindings);
+});
+
 /** Loads config.toml and follows changes made to it on disk. */
 export async function initSettings() {
     useSettings.setState({ snapshot: await configLoad() });
@@ -54,8 +65,12 @@ export async function initSettings() {
     );
 }
 
+/** Sections `setSetting` writes one field of; lists have their own saves (`saveProfiles`,
+ * `saveSnippets`) and shortcuts theirs (`saveShortcut`). */
+type FieldSection = 'appearance' | 'terminal' | 'app';
+
 /** Applies a setting at once and saves it to config.toml shortly after. */
-export function setSetting<S extends keyof Settings, K extends keyof Settings[S] & string>(
+export function setSetting<S extends FieldSection, K extends keyof Settings[S] & string>(
     section: S,
     field: K,
     value: Settings[S][K] & (string | number | boolean),
@@ -89,6 +104,27 @@ export function setSetting<S extends keyof Settings, K extends keyof Settings[S]
     );
 }
 
+/** Saves the whole profile list and folder rules. Rejects with Rust's message (validation, or a
+ * config.toml with an error) and leaves the settings as they were. */
+export async function saveProfiles(profiles: Profile[], folderRules: FolderRule[]) {
+    const saved = await configSetProfiles(profiles, folderRules);
+    useSettings.setState({ snapshot: saved, saveError: null });
+}
+
+export async function saveSnippets(snippets: Snippet[]) {
+    const saved = await configSetSnippets(snippets);
+    useSettings.setState({ snapshot: saved, saveError: null });
+}
+
+/** Sets an action's shortcut (`''`: none), or `null` to go back to its default. */
+export async function saveShortcut(action: string, shortcut: string | null) {
+    const saved = await configSet(`keybindings.${action}`, shortcut);
+    useSettings.setState({ snapshot: saved, saveError: null });
+}
+
+const findProfile = (settings: Settings, name: string | null) =>
+    name === null ? undefined : settings.profiles.find(profile => profile.name === name);
+
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 const subscribeDark = (onChange: () => void) => {
     darkQuery.addEventListener('change', onChange);
@@ -107,9 +143,17 @@ export function useDarkMode() {
 
 const FOLLOW_THEMES = { light: 'hermit-paper', dark: 'hermit-graphite' } as const;
 
-/** The picked terminal theme, or Paper / Graphite following the app's mode (DESIGN.md §2). */
-function resolveTheme({ settings, themes }: ConfigSnapshot, dark: boolean): ThemeInfo {
-    const picked = themes.find(theme => theme.id === settings.appearance.terminal_theme);
+/** The profile's theme, else the picked terminal theme, else Paper / Graphite following the app's
+ * mode (DESIGN.md §2). */
+function resolveTheme(
+    { settings, themes }: ConfigSnapshot,
+    dark: boolean,
+    profile: string | null,
+): ThemeInfo {
+    const profileTheme = findProfile(settings, profile)?.theme;
+    const picked =
+        themes.find(theme => theme.id === profileTheme) ??
+        themes.find(theme => theme.id === settings.appearance.terminal_theme);
     const follow = themes.find(theme => theme.id === FOLLOW_THEMES[dark ? 'dark' : 'light']);
     // Rust always includes both built-ins, so `follow` is only missing if that changes
     const theme = picked ?? follow ?? themes[0];
@@ -117,12 +161,17 @@ function resolveTheme({ settings, themes }: ConfigSnapshot, dark: boolean): Them
     return theme;
 }
 
-export function useTerminalTheme(): ThemeInfo {
-    return resolveTheme(useSnapshot(), useDarkMode());
+/** The terminal theme for a pane running `profile` (`null`: no profile). */
+export function useTerminalTheme(profile: string | null = null): ThemeInfo {
+    return resolveTheme(useSnapshot(), useDarkMode(), profile);
 }
 
 /** The terminal theme right now, for code outside React renders. */
-export function currentTerminalTheme(): ThemeInfo {
+export function currentTerminalTheme(profile: string | null = null): ThemeInfo {
     const snapshot = loaded(useSettings.getState());
-    return resolveTheme(snapshot, isDark(snapshot.settings.appearance.mode, darkQuery.matches));
+    return resolveTheme(
+        snapshot,
+        isDark(snapshot.settings.appearance.mode, darkQuery.matches),
+        profile,
+    );
 }

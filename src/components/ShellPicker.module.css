@@ -53,23 +53,21 @@
 
 .name {
     flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
     font-family: var(--font-mono);
 }
 
-.version,
 .path,
 .note {
     color: var(--text-muted);
 }
 
-.version,
-.path {
+.path,
+.note {
     font-size: var(--text-caption);
     line-height: var(--leading-caption);
-}
-
-.version {
-    flex: none;
 }
 
 .path {

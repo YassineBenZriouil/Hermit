@@ -59,4 +59,13 @@ impl Platform for MacOs {
     fn listed_shells(&self) -> Vec<PathBuf> {
         unix::listed_shells()
     }
+
+    fn os_version(&self) -> String {
+        let version = Command::new("/usr/bin/sw_vers")
+            .arg("-productVersion")
+            .output()
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
+            .unwrap_or_default();
+        format!("macOS {version}").trim().to_string()
+    }
 }

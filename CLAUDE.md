@@ -28,7 +28,11 @@ Always prioritise: clean, simple, reliable, scalable, maintainable.
     spike, Windows and Linux, tabs and terminal polish, themes and settings) implemented
     2026-10-26 and checked by the owner on macOS; on Windows they pass lint, typecheck, format,
     clippy and `tauri build` but haven't been run yet. Phase 6 (shell detection and picker)
-    implemented 2026-10-26, waiting for the owner's checks; next is phase 7. Version 1.0.0 (kept the same in
+    implemented 2026-10-26, phases 7 to 9 (shell installer; split panes and profiles; palette,
+    snippets, keybindings and layouts) and phase 10's code tasks (crash hook, log, diagnostics,
+    updater, release workflow) implemented 2026-10-27, all waiting for the owner's checks; the
+    rest of phase 10 (measuring, test matrix, screen reader passes, decisions) is the owner's.
+    The update public key in `tauri.conf.json` is a placeholder until the owner generates one. Version 1.0.0 (kept the same in
     `package.json`, `src-tauri/Cargo.toml` and `tauri.conf.json`). The owner's logo is in
     `docs/brand/` (app icon and lockups); `src-tauri/icons/` is generated from
     `docs/brand/app-icon.png` with `npx tauri icon`.
@@ -50,7 +54,11 @@ cd src-tauri && cargo fmt && cargo clippy --all-targets -- -D warnings
 ```
 
 CI (`.github/workflows/ci.yml`) runs all of the above on macOS, Windows and Ubuntu 22.04, then
-`npx tauri build` (unsigned) and uploads the installers.
+`npx tauri build` (unsigned) and uploads the installers; its `audit` job runs `cargo deny`
+(`src-tauri/deny.toml`) and `npm audit`. A `v*` tag runs `.github/workflows/release.yml`: every
+installer, unsigned, into a draft GitHub Release with the signed update manifest (README →
+Releasing). Logs go through the `log` crate (`log::warn!`…) into `hermit.log`; panics are caught
+by the hook in `diagnostics.rs`, so the release profile uses `panic = "unwind"`.
 
 Line endings are LF on every OS (`.gitattributes`); a Windows checkout that predates it needs
 LF restored or Prettier fails on every file. If `vite build` or `tauri` can't find a
@@ -69,14 +77,29 @@ LF restored or Prettier fails on every file. If `vite build` or `tauri` can't fi
     in `ipc.ts`; Hermit's own commands need no capability entry. Tauri core and plugin APIs do:
     `src-tauri/capabilities/default.json` lists each one (core, window close, clipboard text).
     The CSP in `tauri.conf.json` allows scripts from `'self'` only.
+-   **Profiles:** `[[profiles]]` / `[[folder_rules]]` in `config.toml`; Rust resolves them in
+    `pty_spawn` (`config/profiles.rs`), the webview sends only a profile name. Profile lists save
+    through `saveProfiles` (`config_set_profiles`), not `setSetting`. Icon names are listed in
+    both `config/settings.rs` and `components/ProfileIcon.tsx`: change both.
 -   **Settings:** `config.toml` is the only source (`src-tauri/src/config/`); the webview never
     keeps its own copy of a setting. Read through `src/stores/settings.ts` (`useSettingsValue`,
     `currentSettings`), change through `setSetting(section, field, value)`. A new setting means
     the Rust struct, `DEFAULT_CONFIG` (commented), the `Settings` type in `ipc.ts`, and a field in
     `SettingsDialog`. `main.tsx` loads settings before the first render.
--   **Tabs and shortcuts:** tab state is the zustand store `src/stores/tabs.ts` (module-level
-    actions, narrow selectors). Every shortcut is in `src/lib/keybindings.ts` and runs through
-    `features/tabs/useShortcuts.ts` → `features/tabs/actions.ts`; commands that need a terminal
+-   **Installer:** the webview never builds a command. It shows an `InstallPlan` from
+    `shells_installable`, then sends the shell id plus the argv it showed; `shells_install` rebuilds
+    the plan (`shells/install.rs`) and refuses if they differ. Install tabs carry the plan
+    (`Tab.install`) and run through the same PTY path. Toasts go through `showToast`
+    (`src/stores/toasts.ts`).
+-   **Tabs, panes and shortcuts:** `src/stores/tabs.ts` holds tabs (each a split tree from
+    `src/lib/splitTree.ts`) and panes by id (module-level actions, narrow selectors). Everything
+    terminal-level is per pane: `TerminalView`, `usePty` and the terminal registry take a pane
+    id. `components/SplitView.tsx` places panes as one flat keyed list, so changing the tree
+    never remounts a running pane; keep it that way. Every action (id, title, default shortcut) is in `src/lib/actions.ts`;
+    a new action means a row there and a case in `runCommand` (`features/tabs/actions.ts`), and
+    it shows up in the palette, Settings and the keybindings by itself. Matching and the user's
+    overrides are `src/lib/keybindings.ts`; keys run through `features/tabs/useShortcuts.ts` →
+    `runCommand`; commands that need a terminal
     reach it through `features/terminal/registry.ts`. Confirmations go through `askConfirm`
     (`src/stores/confirm.ts`), never `window.confirm`.
 -   **Folder layout** is `docs/ARCHITECTURE.md` §2: primitives in `src/components/ui/`, product

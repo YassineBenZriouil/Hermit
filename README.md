@@ -1,0 +1,294 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/lockup-dark.png">
+  <img src="docs/brand/lockup-light.png" alt="Hermit" width="420">
+</picture>
+
+### Every shell on your machine, in one terminal.
+
+Hermit finds the shells you have, opens any of them side by side, and installs the ones you
+don't, through your own package manager. macOS, Windows and Linux.
+
+[![CI](https://github.com/YassineBenZriouil/Hermit/actions/workflows/ci.yml/badge.svg)](https://github.com/YassineBenZriouil/Hermit/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/YassineBenZriouil/Hermit?include_prereleases&label=release)](https://github.com/YassineBenZriouil/Hermit/releases/latest)
+![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-informational)
+![Built with Tauri 2](https://img.shields.io/badge/built%20with-Tauri%202%20%2B%20Rust-orange)
+
+[Install](#install) · [Tour](#a-quick-tour) · [Configuration](#configuration) ·
+[Shells](#shells-hermit-knows) · [Build from source](#build-from-source) ·
+[Architecture](#how-its-built)
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/hero-light.png">
+  <img src="docs/screenshots/hero-dark.png" alt="Hermit with zsh, bash and ksh side by side in one tab, a profile icon on the tab, and the status bar showing zsh 5.9" width="900">
+</picture>
+
+<sub>zsh, bash and ksh in one tab, each started by a profile. The picture follows GitHub's light or dark mode.</sub>
+
+</div>
+
+---
+
+## Why Hermit
+
+Most terminals assume you live in one shell. Hermit treats the shell as the product: it lists
+every shell on the machine, tells you which version you have and where it came from, and puts
+any of them a keystroke away.
+
+| | |
+| --- | --- |
+| **Finds every shell** | `/etc/shells`, `PATH`, Homebrew, Nix, Scoop, winget and WSL distros, with versions, deduplicated by real path. |
+| **Installs the missing ones** | Through Homebrew, winget, apt, dnf, pacman or zypper. You see the exact command first, and it runs in a visible tab, so `sudo` and UAC prompts happen where they always do. |
+| **Splits and profiles** | Panes side by side, each with its own shell. Profiles bundle a shell with arguments, a start folder, environment and theme; folder rules pick one automatically. |
+| **Command palette** | <kbd>⌘⇧P</kbd> / <kbd>Ctrl+Shift+P</kbd>: every action, every shell, theme, snippet and saved layout, fuzzy-searched. |
+| **Snippets and layouts** | Saved commands that run in the right shell, and saved tab and pane layouts that reopen with new shells. |
+| **Plain-text config** | One `config.toml` with comments. The Settings screen edits that same file and keeps your comments; edits from your editor apply live. |
+| **Fast by design** | Rust owns the terminals; output streams as raw bytes in 8 ms batches with backpressure; xterm.js draws with WebGL. |
+
+## Install
+
+Download the installer for your OS from the
+[latest release](https://github.com/YassineBenZriouil/Hermit/releases/latest).
+
+| OS | Download | Notes |
+| --- | --- | --- |
+| macOS 14+ | `Hermit_x.y.z_universal.dmg` | One build for Apple silicon and Intel |
+| Windows 10 22H2+ / 11 | `.msi` or `-setup.exe` | Needs Windows 10 1809+ for ConPTY |
+| Linux | `.AppImage`, `.deb`, `.rpm` | Built on Ubuntu 22.04 |
+
+Hermit's builds aren't signed by Apple or Microsoft, so each OS asks once before opening it.
+
+<details>
+<summary><b>macOS: opening Hermit the first time</b></summary>
+
+Drag Hermit to Applications, then:
+
+- Right-click (or Control-click) Hermit in Applications and choose **Open**, then **Open** again.
+- On macOS 15 and later, if there's no Open button: try to open Hermit, then go to System Settings
+  → Privacy & Security and click **Open Anyway** next to the message about Hermit.
+- Or, in a terminal: `xattr -dr com.apple.quarantine /Applications/Hermit.app`
+
+</details>
+
+<details>
+<summary><b>Windows: SmartScreen</b></summary>
+
+If SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**.
+
+</details>
+
+<details>
+<summary><b>Linux packages</b></summary>
+
+- AppImage: `chmod +x Hermit_*.AppImage` and run it.
+- Debian, Ubuntu: `sudo apt install ./Hermit_*_amd64.deb`
+- Fedora, openSUSE: `sudo dnf install ./Hermit-*.x86_64.rpm` (or `sudo zypper install`)
+
+</details>
+
+## A quick tour
+
+- **Open a shell:** <kbd>+</kbd> opens your default shell; the arrow next to it (or
+  <kbd>⌘⇧T</kbd> / <kbd>Ctrl+Shift+Space</kbd>) lists every shell and profile. Hold
+  <kbd>⌘</kbd> / <kbd>Ctrl</kbd> while picking to split the current pane with it instead.
+- **See what you have:** the Shells panel (<kbd>⌘⇧S</kbd> / <kbd>Ctrl+Shift+S</kbd>) lists every
+  detected shell with its version and path, and an **Available** section of shells you can
+  install, with their license.
+- **Install a shell:** pick one under Available. Hermit shows the exact command
+  (`brew install fish`, `sudo apt install fish`…), runs it in a new tab, then checks the shell is
+  really there before offering to open it.
+- **Work in panes:** split, move between panes, zoom one, and drag or arrow-key the dividers.
+- **Save your setup:** "Save layout" in the palette stores tabs, panes, shells and folders;
+  "Open layout" brings them back with fresh shells.
+
+### Keyboard shortcuts
+
+Every shortcut can be changed in Settings → Keyboard shortcuts.
+
+| Action | macOS | Windows / Linux |
+| --- | --- | --- |
+| Command palette | <kbd>⌘⇧P</kbd> | <kbd>Ctrl+Shift+P</kbd> |
+| New tab | <kbd>⌘T</kbd> | <kbd>Ctrl+Shift+T</kbd> |
+| Open a shell in a new tab | <kbd>⌘⇧T</kbd> | <kbd>Ctrl+Shift+Space</kbd> |
+| Split right / down | <kbd>⌘D</kbd> / <kbd>⌘⇧D</kbd> | <kbd>Ctrl+Shift+D</kbd> / <kbd>Ctrl+Shift+Alt+D</kbd> |
+| Move between panes | <kbd>⌘⌥</kbd> + arrows | <kbd>Alt</kbd> + arrows |
+| Zoom a pane | <kbd>⌘⇧↩</kbd> | <kbd>Ctrl+Shift+Enter</kbd> |
+| Close pane (tab, with its last pane) | <kbd>⌘W</kbd> | <kbd>Ctrl+Shift+W</kbd> |
+| Next / previous tab | <kbd>⌃Tab</kbd> / <kbd>⌃⇧Tab</kbd> | <kbd>Ctrl+Tab</kbd> / <kbd>Ctrl+Shift+Tab</kbd> |
+| Go to tab 1 to 9 | <kbd>⌘1</kbd> … <kbd>⌘9</kbd> | <kbd>Alt+1</kbd> … <kbd>Alt+9</kbd> |
+| Copy / paste | <kbd>⌘C</kbd> / <kbd>⌘V</kbd> | <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd> |
+| Find | <kbd>⌘F</kbd> | <kbd>Ctrl+Shift+F</kbd> |
+| Shells panel | <kbd>⌘⇧S</kbd> | <kbd>Ctrl+Shift+S</kbd> |
+| Settings | <kbd>⌘,</kbd> | <kbd>Ctrl+,</kbd> |
+
+## Configuration
+
+Everything lives in one commented file, which Settings edits in place:
+
+| OS | `config.toml` |
+| --- | --- |
+| macOS | `~/Library/Application Support/hermit/config.toml` |
+| Windows | `%APPDATA%\hermit\config.toml` |
+| Linux | `~/.config/hermit/config.toml` |
+
+Themes are `themes/*.toml` next to it, and saved layouts are `layouts/*.toml`. A mistake in the
+file is reported with its line and column, and Hermit keeps your last working settings until it's
+fixed. It never overwrites a file it can't read.
+
+<details>
+<summary><b>Profiles and folder rules</b></summary>
+
+```toml
+[[profiles]]
+name = "Work"
+shell = "pwsh"                 # a shell id from the Shells panel, or an absolute path
+args = ["-NoLogo"]
+cwd = "~/work"
+env = { NODE_ENV = "development" }
+theme = "hermit-graphite"
+icon = "briefcase"
+
+# new tabs opened in this folder (or below it) use the profile
+[[folder_rules]]
+path = "~/work/win"
+profile = "Work"
+```
+
+</details>
+
+<details>
+<summary><b>Snippets</b></summary>
+
+```toml
+[[snippets]]
+name = "Git status"
+command = "git status --short --branch"
+shell = "any"   # or a shell id: another shell opens a new tab in that one and runs it there
+run = true      # press Enter after pasting into the current pane
+```
+
+Snippets show up in the command palette and only ever run when you pick them.
+
+</details>
+
+<details>
+<summary><b>Shortcuts, layouts and updates</b></summary>
+
+```toml
+[terminal]
+restore_last_layout = true   # reopen your tabs and panes (new shells, same folders) at start
+screen_reader = false        # let VoiceOver / NVDA read terminal output
+
+[app]
+check_for_updates = true     # at most once a day; never installs without asking
+
+[keybindings]
+splitRight = "Cmd+KeyD"      # an empty value removes a shortcut
+```
+
+</details>
+
+## Shells Hermit knows
+
+From [`shells.json`](src-tauri/resources/shells.json): adding a shell is a data change. Hermit
+installs a shell only through the package manager listed here, after showing the exact command.
+Licenses are the shells' own; Hermit bundles none of them.
+
+| Shell | License | macOS | Windows | Linux |
+| --- | --- | --- | --- | --- |
+| **zsh** | MIT-like | brew <code>zsh</code> | · | apt <code>zsh</code><br>dnf <code>zsh</code><br>pacman <code>zsh</code><br>zypper <code>zsh</code> |
+| **bash** | GPL-3.0 | brew <code>bash</code> | · | apt <code>bash</code><br>dnf <code>bash</code><br>pacman <code>bash</code><br>zypper <code>bash</code> |
+| **sh** | varies | · | · | · |
+| **dash** | BSD-3-Clause | brew <code>dash</code> | · | apt <code>dash</code><br>dnf <code>dash</code><br>pacman <code>dash</code><br>zypper <code>dash</code> |
+| **fish** | GPL-2.0 | brew <code>fish</code> | · | apt <code>fish</code><br>dnf <code>fish</code><br>pacman <code>fish</code><br>zypper <code>fish</code> |
+| **PowerShell** | MIT | brew <code>powershell</code> | winget <code>Microsoft.PowerShell</code> | · |
+| **Windows PowerShell** | proprietary | · | · | · |
+| **Command Prompt** | proprietary | · | · | · |
+| **Git Bash** | GPL-3.0 | · | winget <code>Git.Git</code> | · |
+| **Nushell** | MIT | brew <code>nushell</code> | winget <code>Nushell.Nushell</code> | pacman <code>nushell</code> |
+| **ksh** | EPL-2.0 | brew <code>ksh93</code> | · | apt <code>ksh</code><br>dnf <code>ksh</code><br>zypper <code>ksh</code> |
+| **tcsh** | BSD-3-Clause | brew <code>tcsh</code> | · | apt <code>tcsh</code><br>dnf <code>tcsh</code><br>pacman <code>tcsh</code><br>zypper <code>tcsh</code> |
+| **Elvish** | BSD-2-Clause | brew <code>elvish</code> | · | apt <code>elvish</code><br>pacman <code>elvish</code> |
+| **xonsh** | BSD-2-Clause | brew <code>xonsh</code> | · | apt <code>xonsh</code><br>dnf <code>xonsh</code><br>pacman <code>xonsh</code> |
+
+Homebrew package names were checked with `brew info` on 2026-10-27. The winget, apt, dnf, pacman
+and zypper names haven't been checked by hand yet.
+
+## Updates
+
+Hermit looks for a new version at start, at most once a day, and asks before installing anything
+(Settings → Help, where you can also turn the check off). Updates are verified against Hermit's
+signing key before they install. On Linux, the AppImage updates itself; `.deb` and `.rpm` installs
+update through a new download.
+
+## Reporting a problem
+
+Settings → Help → **Copy diagnostics** (also in the command palette) copies Hermit's version, your
+OS, the shells it found and the last 200 lines of its log. It never includes environment variables
+or command history. The full log is `hermit.log` in:
+
+- macOS: `~/Library/Logs/dev.hermit.app/`
+- Windows: `%LOCALAPPDATA%\dev.hermit.app\logs\`
+- Linux: `~/.local/share/dev.hermit.app/logs/`
+
+Please attach it to an [issue](https://github.com/YassineBenZriouil/Hermit/issues).
+
+## Build from source
+
+You need Node 24 (`.nvmrc`), the Rust toolchain pinned in `rust-toolchain.toml`, and Tauri's
+[system prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
+
+```bash
+git clone https://github.com/YassineBenZriouil/Hermit.git && cd Hermit
+nvm use
+npm ci
+npm run tauri dev        # the app with live reload
+npm run app:build        # release installers (unsigned) in src-tauri/target/release/bundle/
+```
+
+Before sending a change, run the same checks as CI:
+
+```bash
+npm run lint && npm run typecheck && npm run format:check
+cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings
+```
+
+## How it's built
+
+```
+┌──────────────── webview: React + xterm.js ────────────────┐
+│  tabs, split panes, palette, settings, Shells panel        │
+└───────────▲─────────────────────────────────┬─────────────┘
+            │ raw output bytes (Channel)      │ commands (invoke)
+┌───────────┴─────────────────────────────────▼─────────────┐
+│  Rust (Tauri 2)                                            │
+│  pty: sessions, 8 ms batches, backpressure                 │
+│  shells: detection, manifest, installer (argv only)        │
+│  config: config.toml, themes, profiles, layouts            │
+│  platform: one trait, per-OS code (macOS, Windows, Linux)  │
+└────────────────────────────────────────────────────────────┘
+```
+
+The webview never touches the OS: every call goes through a validated Rust command, the CSP
+allows scripts from the app only, and installs run an argv list built in Rust from an allow-list,
+never a shell string. More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
+[`docs/DESIGN.md`](docs/DESIGN.md) and [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md); the roadmap is
+[`docs/PHASES.md`](docs/PHASES.md).
+
+## Releasing
+
+1. Once: run `npx tauri signer generate -w ~/.tauri/hermit.key`. Put the public key in
+   `src-tauri/tauri.conf.json` → `plugins.updater.pubkey`, and the private key and its password
+   in the repository's secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+   Losing the private key means installed copies can't take updates anymore: keep a backup.
+2. Set the same version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
+3. Tag it (`git tag v1.0.1 && git push origin v1.0.1`). The `Release` workflow builds every
+   installer, unsigned, into a draft release with the update manifest (`latest.json`).
+4. Check the draft, then publish it: installed copies see the update from then on.
+
+## License
+
+Hermit's license hasn't been chosen yet. Until it is, all rights are reserved by the author.

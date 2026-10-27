@@ -1,0 +1,31 @@
+.split {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+}
+
+/* a 1px rule centered in a wider grab area */
+.divider {
+    position: absolute;
+    z-index: var(--z-tabs);
+    background: linear-gradient(var(--divider), var(--divider)) center / var(--rule) 100% no-repeat;
+    touch-action: none;
+}
+
+.divider[data-direction='row'] {
+    inline-size: var(--space-2);
+    translate: -50% 0;
+    cursor: col-resize;
+}
+
+.divider[data-direction='column'] {
+    block-size: var(--space-2);
+    translate: 0 -50%;
+    cursor: row-resize;
+    background-size: 100% var(--rule);
+}
+
+.divider:hover,
+.divider:focus-visible {
+    background-image: linear-gradient(var(--accent-text), var(--accent-text));
+}

@@ -1,0 +1,40 @@
+# cargo deny (CI `audit` job): known vulnerabilities and license compatibility (PHASES.md phase 10).
+
+[advisories]
+# a yanked or vulnerable crate fails the job; an unmaintained one is a warning to look at
+yanked = "deny"
+unmaintained = "workspace"
+
+[licenses]
+# Permissive licenses and MPL-2.0 (file-level copyleft) work in any Hermit license. Add one here only
+# after checking it against Hermit's own license (still to be chosen by the owner).
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "MPL-2.0",
+    "CC0-1.0",
+    "0BSD",
+    "BSL-1.0",
+    "CDLA-Permissive-2.0",
+    "Unlicense",
+]
+confidence-threshold = 0.9
+
+[licenses.private]
+# Hermit itself isn't published to crates.io
+ignore = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

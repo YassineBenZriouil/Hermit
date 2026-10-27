@@ -1,8 +1,19 @@
 import { create } from 'zustand';
-import { onShellsUpdated, shellsDetect, shellsLocations, type DetectedShell } from '@/lib/ipc';
+import {
+    onShellsUpdated,
+    shellsDetect,
+    shellsInstallable,
+    shellsLocations,
+    type DetectedShell,
+    type InstallPlan,
+} from '@/lib/ipc';
 
 type ShellsState = {
     shells: DetectedShell[];
+    /** Manifest shells that aren't installed and have an install method on this OS. */
+    installable: InstallPlan[];
+    /** The plan the install dialog shows. */
+    installRequest: InstallPlan | null;
     /** Until the first detection finishes, and during a rescan. */
     loading: boolean;
     /** Why detection failed as a whole; one shell's failure is on that shell (`problem`). */
@@ -15,6 +26,8 @@ type ShellsState = {
 
 export const useShells = create<ShellsState>(() => ({
     shells: [],
+    installable: [],
+    installRequest: null,
     loading: true,
     error: null,
     locations: [],
@@ -27,6 +40,15 @@ export const closeShellsPanel = () => useShells.setState({ panelOpen: false });
 export const openShellPicker = () => useShells.setState({ pickerOpen: true });
 export const closeShellPicker = () => useShells.setState({ pickerOpen: false });
 
+export const openInstall = (plan: InstallPlan) => useShells.setState({ installRequest: plan });
+export const closeInstall = () => useShells.setState({ installRequest: null });
+
+// an empty Available list is the honest fallback when the plans can't be read
+const refreshInstallable = () =>
+    shellsInstallable()
+        .catch(() => [])
+        .then(installable => useShells.setState({ installable }));
+
 export async function detectShells(force: boolean) {
     useShells.setState({ loading: true, error: null });
     try {
@@ -38,7 +60,10 @@ export async function detectShells(force: boolean) {
 
 /** Starts detection and follows later results (rescans, installs). */
 export async function initShells() {
-    await onShellsUpdated(shells => useShells.setState({ shells }));
+    await onShellsUpdated(shells => {
+        useShells.setState({ shells });
+        void refreshInstallable();
+    });
     void shellsLocations().then(locations => useShells.setState({ locations }));
     await detectShells(false);
 }

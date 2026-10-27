@@ -1,8 +1,8 @@
-import { TerminalView } from '@/features/terminal/TerminalView';
+import { SplitView } from '@/components/SplitView';
 import { useTabs } from '@/stores/tabs';
 import styles from './TabPanel.module.css';
 
-/** One tab's terminal. Hidden tabs stay mounted: their shell keeps running and xterm keeps
+/** One tab's panes. Hidden tabs stay mounted: their shells keep running and xterm keeps
  * parsing, but nothing is drawn until the tab is shown (PERFORMANCE.md §2.1). */
 export function TabPanel({ id }: { id: number }) {
     const active = useTabs(state => state.activeId === id);
@@ -15,7 +15,7 @@ export function TabPanel({ id }: { id: number }) {
             hidden={!active}
             className={styles.panel}
         >
-            <TerminalView tabId={id} />
+            <SplitView tabId={id} />
         </div>
     );
 }

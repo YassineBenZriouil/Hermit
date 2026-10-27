@@ -1,12 +1,13 @@
 import { CaretDown, GearSix, Plus, X } from '@phosphor-icons/react';
 import { useEffect, useRef, type DragEvent, type KeyboardEvent } from 'react';
+import { ProfileIcon } from '@/components/ProfileIcon';
 import { ShellPicker } from '@/components/ShellPicker';
 import { IconButton } from '@/components/ui/IconButton';
-import { requestCloseTab, selectTab } from '@/features/tabs/actions';
+import { newTab, requestCloseTab, selectTab } from '@/features/tabs/actions';
 import { shortcutLabel } from '@/lib/keybindings';
-import { openSettings } from '@/stores/settings';
+import { openSettings, useSettingsValue } from '@/stores/settings';
 import { openShellPicker, useShells } from '@/stores/shells';
-import { activateTab, cycleTab, moveTab, openTab, useTabIds, useTabs } from '@/stores/tabs';
+import { activateTab, cycleTab, moveTab, useFocusedPane, useTabIds, useTabs } from '@/stores/tabs';
 import styles from './TabBar.module.css';
 
 const DRAG_TYPE = 'application/x-hermit-tab';
@@ -45,7 +46,7 @@ export function TabBar() {
                     icon={Plus}
                     label="New tab"
                     shortcut={shortcutLabel('newTab')}
-                    onClick={() => openTab()}
+                    onClick={() => newTab()}
                 />
                 <IconButton
                     icon={CaretDown}
@@ -70,7 +71,11 @@ export function TabBar() {
 type TabItemProps = { id: number; index: number };
 
 function TabItem({ id, index }: TabItemProps) {
-    const tab = useTabs(state => state.tabs.find(t => t.id === id));
+    // the tab shows its focused pane's shell, folder and profile icon
+    const tab = useFocusedPane(id);
+    const icon = useSettingsValue(
+        settings => settings.profiles.find(p => p.name === tab?.profile)?.icon ?? '',
+    );
     const active = useTabs(state => state.activeId === id);
     const button = useRef<HTMLButtonElement>(null);
 
@@ -116,13 +121,15 @@ function TabItem({ id, index }: TabItemProps) {
                 className={styles.select}
                 onClick={() => selectTab(id)}
             >
-                <span className={styles.shell}>{shell}</span>
+                <span className={styles.shell}>
+                    {icon && <ProfileIcon name={icon} />}
+                    {shell}
+                </span>
                 {label && <span className={styles.label}>{label}</span>}
             </button>
             <IconButton
                 icon={X}
                 label={`Close ${shell} tab`}
-                shortcut={active ? shortcutLabel('closeTab') : undefined}
                 tabIndex={active ? 0 : -1}
                 className={styles.close}
                 onClick={() => void requestCloseTab(id)}

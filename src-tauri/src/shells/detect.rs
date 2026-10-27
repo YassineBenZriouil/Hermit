@@ -326,7 +326,7 @@ fn expand(pattern: &str) -> Vec<PathBuf> {
 }
 
 /// `%ProgramFiles%\PowerShell` → `C:\Program Files\PowerShell`; `None` when a variable is unset.
-fn expand_vars(pattern: &str) -> Option<String> {
+pub(super) fn expand_vars(pattern: &str) -> Option<String> {
     let mut parts = pattern.split('%');
     let mut text = parts.next()?.to_string();
     while let Some(name) = parts.next() {

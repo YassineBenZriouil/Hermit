@@ -17,11 +17,21 @@ pub static ENTRIES: LazyLock<Vec<Entry>> =
 pub struct Entry {
     pub id: String,
     pub name: String,
-    #[allow(dead_code)] // shown by the installer (phase 7)
     pub license: String,
     /// Replaces the OS's login arguments when set.
     pub args: Option<Vec<String>>,
     pub detect: Detect,
+    /// Install methods by OS key (`macos`, `windows`, `linux`), in order of preference.
+    #[serde(default)]
+    pub install: HashMap<String, Vec<Method>>,
+}
+
+/// One way to install a shell. `via` and `package` are checked by `install.rs` before use.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Method {
+    pub via: String,
+    pub package: String,
 }
 
 #[derive(Debug, Deserialize)]

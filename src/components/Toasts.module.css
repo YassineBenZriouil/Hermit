@@ -1,0 +1,38 @@
+.stack {
+    position: fixed;
+    inset-block-end: var(--space-8);
+    inset-inline-end: var(--space-4);
+    z-index: var(--z-toast);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-width: var(--prose-max-width);
+}
+
+.toast {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding-block: var(--space-2);
+    padding-inline: var(--space-3);
+    border: var(--rule) solid var(--control);
+    border-radius: var(--radius);
+    background: var(--raised);
+    color: var(--text);
+}
+
+.toast[data-severity='success'] .icon {
+    color: var(--success);
+}
+
+.toast[data-severity='danger'] {
+    border-color: var(--danger);
+}
+
+.toast[data-severity='danger'] .icon {
+    color: var(--danger);
+}
+
+.message {
+    flex: 1;
+}

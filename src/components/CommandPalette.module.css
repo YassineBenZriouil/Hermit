@@ -1,0 +1,87 @@
+/* DESIGN.md §6: raised panel, top-aligned at 20% height, max-width 640px */
+.backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-palette);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding-block-start: var(--palette-offset);
+    padding-inline: var(--space-4);
+}
+
+.palette {
+    display: flex;
+    flex-direction: column;
+    width: min(var(--palette-max-width), 100%);
+    max-height: var(--palette-max-height);
+    border: var(--rule) solid var(--control);
+    border-radius: var(--radius);
+    background: var(--raised);
+    color: var(--text);
+}
+
+.filter {
+    min-height: var(--space-12);
+    padding-inline: var(--space-4);
+    border: 0;
+    border-block-end: var(--rule) solid var(--divider);
+    border-radius: var(--radius) var(--radius) 0 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--text-body-lg);
+}
+
+.list {
+    margin: 0;
+    padding: var(--space-1);
+    list-style: none;
+    overflow-y: auto;
+}
+
+.option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-block: var(--space-2);
+    padding-inline: var(--space-3);
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+
+.option[aria-selected='true'] {
+    background: var(--surface);
+    outline: var(--rule) solid var(--accent-text);
+}
+
+.text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.detail {
+    white-space: nowrap;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: var(--leading-caption);
+}
+
+.shortcut {
+    flex: none;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.empty {
+    padding: var(--space-4);
+    color: var(--text-muted);
+}

@@ -1,6 +1,7 @@
-//! Shell detection, manifest and installer (ARCHITECTURE.md §4, §5). The installer is phase 7.
+//! Shell detection, manifest and installer (ARCHITECTURE.md §4, §5).
 
 pub mod detect;
+pub mod install;
 pub mod manifest;
 
 use std::fs;
@@ -126,6 +127,21 @@ impl ShellsState {
                 name: detect::file_stem(path),
             },
         })
+    }
+
+    /// The last detection's results (empty before the first one).
+    pub fn detected(&self) -> Vec<DetectedShell> {
+        self.shells.lock().unwrap().clone()
+    }
+
+    /// Manifest ids of the shells the last detection found.
+    pub fn installed_ids(&self) -> Vec<String> {
+        self.shells
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|shell| shell.manifest_id.clone())
+            .collect()
     }
 
     /// The OS's own default shell (`$SHELL`, PowerShell…), detected or not.

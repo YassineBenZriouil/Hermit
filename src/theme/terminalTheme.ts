@@ -9,19 +9,20 @@ const xtermKey = (key: string) =>
         : key.replace(/_(\w)/g, (_, c: string) => c.toUpperCase());
 
 /** `#rrggbb` + opacity → `#rrggbbaa`. */
-const withAlpha = (color: string, opacity: number) =>
+export const withAlpha = (color: string, opacity: number) =>
     `${color}${Math.round(opacity * 255)
         .toString(16)
         .padStart(2, '0')}`;
 
-/** A theme file's colors as xterm's theme. `opacity` below 1 makes the background see-through,
- * which only shows in terminals created with `allowTransparency`. */
-export function xtermTheme(theme: ThemeInfo, opacity: number): ITheme {
+/** A theme file's colors as xterm's theme. `seeThrough` clears the default background: the pane
+ * behind the terminal paints the one translucent tint (`--terminal-bg`), so the typing area and
+ * its padding match. Only terminals created with `allowTransparency` can show it. */
+export function xtermTheme(theme: ThemeInfo, seeThrough: boolean): ITheme {
     const colors = Object.fromEntries(
         Object.entries(theme.colors).map(([key, value]) => [xtermKey(key), value]),
     ) as ITheme;
-    if (opacity < 1 && theme.colors.background) {
-        colors.background = withAlpha(theme.colors.background, opacity);
+    if (seeThrough && theme.colors.background) {
+        colors.background = withAlpha(theme.colors.background, 0);
     }
     return colors;
 }

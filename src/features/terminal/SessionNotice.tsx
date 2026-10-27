@@ -8,6 +8,8 @@ import type { PtyStatus } from './usePty';
 type SessionNoticeProps = {
     status: PtyStatus;
     onRestart: () => void;
+    /** "Close tab", or "Close pane" when the tab has others. */
+    closeLabel: string;
     onClose: () => void;
     onDismissFallback: () => void;
 };
@@ -17,6 +19,7 @@ type SessionNoticeProps = {
 export function SessionNotice({
     status,
     onRestart,
+    closeLabel,
     onClose,
     onDismissFallback,
 }: SessionNoticeProps) {
@@ -65,7 +68,7 @@ export function SessionNotice({
                 {status.kind === 'failed' && (
                     <Button onClick={openShellPicker}>Pick another shell</Button>
                 )}
-                <Button onClick={onClose}>Close tab</Button>
+                <Button onClick={onClose}>{closeLabel}</Button>
             </div>
         </section>
     );

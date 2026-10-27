@@ -1,0 +1,10 @@
+.step {
+    padding-block: var(--space-1);
+    padding-inline: var(--space-3);
+    border-block-end: var(--rule) solid var(--divider);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    line-height: var(--leading-caption);
+}

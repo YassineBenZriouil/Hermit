@@ -62,15 +62,17 @@ A change is kept only if it moves its metric, and no claim is made without a num
 
 - Scrollback is capped (setting, default 10,000 lines). Closing a tab disposes its xterm.js
   instance and its WebGL context, and kills the child.
-- WebGL contexts are limited per page (~16 in WebKit). Past 8 visible panes, extra panes use the
-  DOM renderer.
+- WebGL contexts are limited per page (~16 in WebKit), and hidden tabs keep theirs. The 8 oldest
+  panes in the window draw with WebGL; newer ones use the DOM renderer and move up when an older
+  pane closes (`MAX_GPU_PANES` in `TerminalView.tsx`).
 
 ---
 
 ## 3. Release build
 
 - Rust: `profile.release` with `lto = "thin"`, `codegen-units = 1`, `strip = true`,
-  `panic = "abort"`.
+  `panic = "unwind"`. Unwind (phase 10) instead of abort: a panic stops one command or session
+  thread and the app keeps running, at a small cost in binary size.
 - Frontend: Vite production build, no source maps shipped, tree-shaken xterm addons (import only
   the ones used).
 

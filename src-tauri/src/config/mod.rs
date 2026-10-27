@@ -2,6 +2,8 @@
 //! settings: the Settings screen edits it in place, and edits made elsewhere are picked up live.
 
 pub mod fonts;
+pub mod layouts;
+pub mod profiles;
 pub mod settings;
 pub mod theme;
 
@@ -19,7 +21,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use toml_edit::{DocumentMut, Item};
 
 use crate::shells;
-use settings::{DEFAULT_CONFIG, Settings};
+use settings::{DEFAULT_CONFIG, FolderRule, Profile, Settings, Snippet};
 use theme::{Theme, ThemeIssue};
 
 pub const CHANGED_EVENT: &str = "config-changed";
@@ -105,14 +107,23 @@ impl ConfigState {
         let (section, field) = key
             .split_once('.')
             .ok_or_else(|| format!("unknown setting `{key}`"))?;
-        let new_value = toml_value(&value, is_float_setting(section, field))
-            .ok_or_else(|| format!("`{key}` can't be set to {value}"))?;
         let table = doc
             .as_table_mut()
             .entry(section)
             .or_insert(toml_edit::table())
             .as_table_like_mut()
             .ok_or_else(|| format!("`{section}` in config.toml isn't a table"))?;
+        // null removes the key, so its default applies again (reset a shortcut)
+        if value.is_null() {
+            table.remove(field);
+            let edited = doc.to_string();
+            let settings = parse(&edited).map_err(|e| e.message)?;
+            write_atomic(&path, &edited).map_err(|e| format!("couldn't save config.toml: {e}"))?;
+            snapshot.settings = settings;
+            return Ok(snapshot.clone());
+        }
+        let new_value = toml_value(&value, is_float_setting(section, field))
+            .ok_or_else(|| format!("`{key}` can't be set to {value}"))?;
         match table.get_mut(field).and_then(Item::as_value_mut) {
             Some(existing) => {
                 let decor = existing.decor().clone();
@@ -129,6 +140,67 @@ impl ConfigState {
         write_atomic(&path, &edited).map_err(|e| format!("couldn't save config.toml: {e}"))?;
         snapshot.settings = settings;
         Ok(snapshot.clone())
+    }
+}
+
+impl ConfigState {
+    /// Replaces every `[[profiles]]` and `[[folder_rules]]` table in one write.
+    pub fn set_profiles(
+        &self,
+        profiles: Vec<Profile>,
+        folder_rules: Vec<FolderRule>,
+    ) -> Result<Snapshot, String> {
+        self.set_lists(&[
+            ("profiles", toml::Value::try_from(&profiles)),
+            ("folder_rules", toml::Value::try_from(&folder_rules)),
+        ])
+    }
+
+    /// Replaces every `[[snippets]]` table.
+    pub fn set_snippets(&self, snippets: Vec<Snippet>) -> Result<Snapshot, String> {
+        self.set_lists(&[("snippets", toml::Value::try_from(&snippets))])
+    }
+
+    /// Replaces arrays of tables at the top of the file in one write. The rest of the file keeps
+    /// its comments; comments inside those tables don't survive.
+    fn set_lists(
+        &self,
+        lists: &[(&str, Result<toml::Value, toml::ser::Error>)],
+    ) -> Result<Snapshot, String> {
+        let mut snapshot = self.snapshot.lock().unwrap();
+        let path = self.config_path();
+        let text = fs::read_to_string(&path).unwrap_or_default();
+        let mut doc: DocumentMut = text.parse().map_err(|_| broken_file_message(&snapshot))?;
+        if snapshot.error.is_some() {
+            return Err(broken_file_message(&snapshot));
+        }
+
+        for (key, list) in lists {
+            let list = list
+                .as_ref()
+                .map_err(|e| format!("couldn't save {key}: {e}"))?;
+            doc.remove(key);
+            if list.as_array().is_some_and(|items| !items.is_empty()) {
+                let mut table = toml::Table::new();
+                table.insert((*key).into(), list.clone());
+                let rendered = toml::to_string(&table).map_err(|e| e.to_string())?;
+                let parsed: DocumentMut = rendered.parse().map_err(|e| format!("{e}"))?;
+                if let Some(item) = parsed.get(key) {
+                    doc.insert(key, item.clone());
+                }
+            }
+        }
+
+        let edited = doc.to_string();
+        let settings = parse(&edited).map_err(|e| e.message)?;
+        write_atomic(&path, &edited).map_err(|e| format!("couldn't save config.toml: {e}"))?;
+        snapshot.settings = settings;
+        Ok(snapshot.clone())
+    }
+
+    /// The folder saved layouts live in (`layouts/` next to config.toml).
+    pub fn layouts_dir(&self) -> PathBuf {
+        self.dir.join(layouts::DIR)
     }
 }
 
@@ -168,7 +240,10 @@ fn read(dir: &Path, last_good: Settings) -> Snapshot {
     let (settings, error) = match fs::read_to_string(&path) {
         Ok(text) => match parse(&text) {
             Ok(settings) => (settings, None),
-            Err(error) => (last_good, Some(error)),
+            Err(error) => {
+                log::warn!("config.toml rejected: {}", error.message);
+                (last_good, Some(error))
+            }
         },
         // a deleted file means defaults, not an error
         Err(e) if e.kind() == io::ErrorKind::NotFound => (Settings::default(), None),

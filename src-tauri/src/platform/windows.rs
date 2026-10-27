@@ -91,6 +91,18 @@ impl Platform for Windows {
     fn hide_console(&self, command: &mut Command) {
         command.creation_flags(CREATE_NO_WINDOW);
     }
+
+    /// `ver` prints "Microsoft Windows [Version 10.0.22631.4317]".
+    fn os_version(&self) -> String {
+        let mut ver = Command::new("cmd.exe");
+        ver.args(["/d", "/c", "ver"])
+            .creation_flags(CREATE_NO_WINDOW);
+        ver.output()
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
+            .ok()
+            .filter(|text| !text.is_empty())
+            .unwrap_or_else(|| "Windows".into())
+    }
 }
 
 fn on_path(exe: &str) -> Option<PathBuf> {

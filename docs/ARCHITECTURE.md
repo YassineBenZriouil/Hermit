@@ -70,15 +70,18 @@ user types ─► xterm.onData ─► invoke('pty_write', {id, data}) ─► Pty
 xterm.write(bytes) ◄─ Channel.onmessage ◄─ reader thread (batches ≤ 8 ms / 64 KB) ◄─ PTY master
 ```
 
-- **`pty_spawn({ shell?, cwd?, cols, rows, output })` →
-  `{ id, shell, shellId, shellName, fallbackFrom }`.** `shell` is a detected shell's id or an
-  absolute path; Rust resolves it to a path and arguments (§4), so the webview never passes
-  arguments. Without `shell` it uses `terminal.default_shell`, else the system's default
+- **`pty_spawn({ shell?, profile?, folderRules?, cwd?, cols, rows, output })` →
+  `{ id, shell, shellId, shellName, fallbackFrom, profile }`.** First match wins: `profile` (a
+  name from `config.toml`), `shell` (a detected shell's id or an absolute path), the folder rule
+  for `cwd` when `folderRules` is set (new tabs only), Hermit's default shell. Rust resolves the
+  profile's shell, arguments, env and start folder (`config/profiles.rs`), so the webview never
+  passes arguments or env. `cwd` beats a profile's folder; a profile whose shell is missing or
+  whose folder doesn't exist fails to start with that reason. Without `shell` it uses `terminal.default_shell`, else the system's default
   (`$SHELL`); a default that isn't installed falls back to the system's and comes back as
   `fallbackFrom`. Rust opens the PTY
   at the given size and spawns the shell (login shell on macOS unless the manifest gives `args`) with
   `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=Hermit`, and `LANG` when unset.
-  `args` and `env` arrive with profiles (phase 8).
+  A profile's `env` is set last, so it wins over inherited variables.
 - **Output:** a reader thread reads the master in 64 KB chunks into a bounded queue; a batcher
   thread flushes to the `Channel` as raw bytes (never JSON-encoded strings) when 8 ms pass or
   64 KB fill, whichever is first. UTF-8 is decoded by xterm.js, so a split multi-byte character
@@ -169,6 +172,28 @@ ignores this file).
   verify SHA-256, refuse on mismatch, then unpack to the app's data dir. HTTPS only.
 - After the command exits 0, rerun detection for that shell and offer "Open in new tab".
 
+**Implementation (`shells/install.rs`, phase 7):**
+
+- `shells_installable()` → `Vec<InstallPlan { shellId, shellName, license, method, manager, argv,
+  needsAdmin, packageManagerFound, installPage }>`: manifest shells with a method on this OS and
+  no detected copy (matched by `manifestId`). It's refreshed after every `shells-updated`.
+- **Picking a method:** on Linux, `/etc/os-release` `ID` / `ID_LIKE` pick the distro's manager
+  (debian / ubuntu → apt, fedora / rhel → dnf, arch → pacman, opensuse / suse → zypper); else the
+  first listed manager that's present; else the first listed one (shown as missing).
+- **Presence:** the program on `PATH`, then known locations (`/opt/homebrew/bin/brew`,
+  `/usr/local/bin/brew`, `/home/linuxbrew/.linuxbrew/bin/brew`,
+  `%LOCALAPPDATA%\Microsoft\WindowsApps\winget.exe`, `/usr/bin/<manager>`). apt, dnf, pacman and
+  zypper also need `sudo`.
+- **argv:** absolute paths when found: `brew install <pkg>`, `winget install --exact --id <pkg>`,
+  `sudo apt install <pkg>`, `sudo dnf install <pkg>`, `sudo pacman -S <pkg>`,
+  `sudo zypper install <pkg>`. No `-y`: the manager's own confirmation shows in the tab.
+- `shells_install(shellId, argv, cols, rows, output)` rebuilds the plan in Rust and refuses when
+  its argv differs from the one the dialog showed, or when the manager is missing. It runs through
+  `PtyManager::spawn` like a shell and returns the same `Spawned`; the exit comes as `pty-exit`.
+- **Webview:** the plan rides on the tab (`Tab.install`); `usePty` calls `shellsInstall` instead
+  of `ptySpawn`. On exit 0 the tab reruns detection and counts the shell as installed only when
+  it's found. Closing a tab mid-install asks first.
+
 ---
 
 ## 6. Config and themes
@@ -197,8 +222,32 @@ ignores this file).
   stays opaque until `background_opacity` < 1 sets `[data-translucent]`. xterm's
   `allowTransparency` is fixed when a terminal is created, so opacity changes reach new tabs.
   Blur uses Tauri's window effects (macOS, Windows; Linux has none).
-- Profiles: `[[profiles]]` with `name`, `shell`, `args`, `cwd`, `env`, `theme`. A folder rule
-  (`[[folder_rules]] path = "~/work/win" profile = "pwsh"`) picks the profile for a new tab.
+- Profiles: `[[profiles]]` with `name`, `shell`, `args`, `cwd`, `env`, `theme`, `icon` (one of
+  `PROFILE_ICONS` in `config/settings.rs`, mirrored in `components/ProfileIcon.tsx`). A folder
+  rule (`[[folder_rules]] path = "~/work/win" profile = "work"`) picks the profile for a new tab
+  opened in that folder or below it; the longest matching path wins (compared by path
+  components, as written: no symlink resolving, case-sensitive). Validation on load: names set
+  and unique, known icons, valid env names, every rule names an existing profile. Shells and
+  folders are checked when the profile starts. `config_set_profiles(profiles, folderRules)`
+  rewrites both lists in one write (comments inside those tables are lost; the rest of the file
+  keeps them).
+- **Snippets and keybindings:** `[[snippets]]` (`name`, `command`, `shell` id or `any`, `cwd`,
+  `run`) saved by `config_set_snippets`; `[keybindings]` maps an action id to a shortcut such as
+  `Cmd+Shift+KeyD` (`KeyboardEvent.code` plus modifiers; empty removes it), set and reset
+  (`null` removes the key) through `config_set`. Rust only stores keybindings; the webview checks
+  ids against the action table (`src/lib/actions.ts`).
+- **Layouts:** `layout_list()`, `layout_save(name, layout)`, `layout_load(name)` →
+  `{ layout, problems }` (`config/layouts.rs`). Names match `^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$`,
+  so a name can't leave the `layouts/` folder; files are written atomically. A layout is
+  `{ tabs: [{ tree, focused }], active }` with `tree` a `pane { shell, profile, cwd, title }` or
+  `split { direction, ratio, a, b }` node (ratios 0.1 to 0.9, depth 32 at most). Loading replaces
+  missing profiles, shells and folders with defaults and returns a sentence for each.
+- **Panes (phase 8):** each tab holds a split tree (`lib/splitTree.ts`: `leaf { paneId }` or
+  `split { direction, ratio, a, b }`); pane state (session, shell, profile, folder, size,
+  install) lives in `stores/tabs.ts` → `panes`, keyed by id. `SplitView` lays the panes out as one
+  flat keyed list placed by computed rects, so a split or close never remounts (and restarts) a
+  running pane. A new tab starts in the focused pane's folder (OSC 7) and may get a profile from
+  a folder rule; a split runs the same profile or shell in the same folder.
 
 ---
 
@@ -220,3 +269,17 @@ before 1.0. The `PtyManager` interface stays the same so the UI doesn't change.
 - `freezePrototype` stays off: React and xterm.js assign to properties `Object.prototype` defines
   (`constructor`, `toString`), which throws once it's frozen and leaves a blank window.
 - Links in terminal output open through the OS opener only for `http`, `https` and `file`.
+- Capabilities beyond core: window close and blur effects, clipboard text read / write,
+  `updater:allow-check`, `updater:allow-download-and-install`, `process:allow-restart`. Nothing else.
+- **Updates (phase 10):** `tauri-plugin-updater` reads `latest.json` from the latest GitHub
+  Release and installs only a build whose signature matches `plugins.updater.pubkey` (Tauri's
+  minisign key, not Apple or Windows code signing). The webview checks at start (setting
+  `app.check_for_updates`, at most once a day) and installs only after the user confirms.
+  Updater artifacts are built only in the `Release` workflow (`tauri.release.conf.json`), so local
+  builds need no key.
+- **Crashes and logs (phase 10):** `diagnostics.rs` sets a panic hook that logs the panic with its
+  location and emits `app-error`; with `panic = "unwind"` only the panicking thread stops. A
+  panic while a lock is held poisons it, so later calls through that lock fail too: restart
+  Hermit after one. `tauri-plugin-log` writes `hermit.log` in the app log folder (info and up,
+  1 MB per file, 3 old files kept). `diagnostics()` returns versions, the OS, detected shells and
+  the last 200 log lines, never environment variables or command history.

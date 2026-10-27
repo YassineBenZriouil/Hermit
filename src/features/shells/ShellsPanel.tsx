@@ -2,10 +2,16 @@ import { WarningCircle } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Icon } from '@/components/ui/Icon';
-import type { DetectedShell } from '@/lib/ipc';
+import type { DetectedShell, InstallPlan } from '@/lib/ipc';
 import { setSetting, useSettingsValue } from '@/stores/settings';
-import { closeShellsPanel, detectShells, isHermitDefault, useShells } from '@/stores/shells';
-import { openTab } from '@/stores/tabs';
+import {
+    closeShellsPanel,
+    detectShells,
+    isHermitDefault,
+    openInstall,
+    useShells,
+} from '@/stores/shells';
+import { newTab } from '@/features/tabs/actions';
 import styles from './ShellsPanel.module.css';
 
 const rescan = () => void detectShells(true);
@@ -17,6 +23,7 @@ export function ShellsPanel() {
     const loading = useShells(state => state.loading);
     const error = useShells(state => state.error);
     const locations = useShells(state => state.locations);
+    const installable = useShells(state => state.installable);
     const hermitDefault = useSettingsValue(settings => settings.terminal.default_shell);
 
     const systemShell = shells.find(shell => shell.systemDefault);
@@ -74,8 +81,8 @@ export function ShellsPanel() {
                 <p className={styles.note}>
                     {shells.length === 0
                         ? 'No shells found.'
-                        : `Only ${shells[0]?.name ?? 'one shell'}, the system's own shell, was found.`}{' '}
-                    Installing shells from Hermit comes in a later version.
+                        : `Only ${shells[0]?.name ?? 'one shell'}, the system's own shell, was found.`}
+                    {installable.length > 0 && ' Install another one from Available below.'}
                 </p>
             )}
 
@@ -91,6 +98,17 @@ export function ShellsPanel() {
                 </ul>
             )}
 
+            {!loading && installable.length > 0 && (
+                <>
+                    <h3 className={styles.heading}>Available</h3>
+                    <ul className={styles.list} aria-label="Shells you can install">
+                        {installable.map(plan => (
+                            <AvailableRow key={plan.shellId} plan={plan} />
+                        ))}
+                    </ul>
+                </>
+            )}
+
             <p className={styles.note}>
                 Set as Hermit default changes the shell new Hermit tabs open. Your system login
                 shell stays as it is.
@@ -104,7 +122,7 @@ type ShellRowProps = { shell: DetectedShell; isDefault: boolean };
 function ShellRow({ shell, isDefault }: ShellRowProps) {
     const openShell = () => {
         closeShellsPanel();
-        openTab(shell.id);
+        newTab({ shellId: shell.id });
     };
 
     return (
@@ -135,6 +153,27 @@ function ShellRow({ shell, isDefault }: ShellRowProps) {
                         Set as Hermit default
                     </Button>
                 )}
+            </div>
+        </li>
+    );
+}
+
+/** A manifest shell that isn't installed: how it installs, its license, and Install. */
+function AvailableRow({ plan }: { plan: InstallPlan }) {
+    return (
+        <li className={styles.row}>
+            <div className={styles.info}>
+                <p className={styles.title}>
+                    <span className={styles.name}>{plan.shellName}</span>
+                    <span className={styles.label}>{plan.license}</span>
+                </p>
+                <p className={styles.path}>
+                    via {plan.manager}
+                    {!plan.packageManagerFound && `, which isn't installed`}
+                </p>
+            </div>
+            <div className={styles.actions}>
+                <Button onClick={() => openInstall(plan)}>Install {plan.shellName}</Button>
             </div>
         </li>
     );

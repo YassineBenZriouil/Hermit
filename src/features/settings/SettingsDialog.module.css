@@ -62,3 +62,52 @@
 .path {
     overflow-wrap: anywhere;
 }
+
+.profiles {
+    margin: 0;
+    margin-block: var(--space-2);
+    padding: 0;
+    list-style: none;
+}
+
+.profile {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-block: var(--space-2);
+    border-block-end: var(--rule) solid var(--divider);
+}
+
+.profile .note {
+    margin-block-start: 0;
+}
+
+.profileName {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-family: var(--font-mono);
+    font-weight: var(--weight-semibold);
+}
+
+.profileActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+}
+
+.editor {
+    margin-block-start: var(--space-2);
+    padding: var(--space-3);
+    border: var(--rule) solid var(--control);
+    border-radius: var(--radius);
+}
+
+.shortcutActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding-inline-start: var(--space-2);
+}

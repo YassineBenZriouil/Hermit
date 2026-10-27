@@ -1,8 +1,13 @@
+import { CommandPalette } from '@/components/CommandPalette';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { StatusBar } from '@/components/StatusBar';
 import { TabBar } from '@/components/TabBar';
+import { Toasts } from '@/components/Toasts';
 import { SettingsDialog } from '@/features/settings/SettingsDialog';
 import { useAppearance } from '@/features/settings/useAppearance';
+import { LayoutDialog } from '@/features/layouts/LayoutDialog';
+import { useLayoutAutosave } from '@/features/layouts/useLayoutAutosave';
+import { InstallDialog } from '@/features/shells/InstallDialog';
 import { ShellsPanel } from '@/features/shells/ShellsPanel';
 import { TabPanel } from '@/features/tabs/TabPanel';
 import { useShortcuts } from '@/features/tabs/useShortcuts';
@@ -12,6 +17,7 @@ import styles from './App.module.css';
 export default function App() {
     useShortcuts();
     useAppearance();
+    useLayoutAutosave();
     const ids = useTabIds();
 
     return (
@@ -25,7 +31,11 @@ export default function App() {
             <StatusBar />
             <SettingsDialog />
             <ShellsPanel />
+            <InstallDialog />
+            <LayoutDialog />
+            <CommandPalette />
             <ConfirmDialog />
+            <Toasts />
         </div>
     );
 }

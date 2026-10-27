@@ -51,6 +51,18 @@ impl Platform for Linux {
     fn listed_shells(&self) -> Vec<PathBuf> {
         unix::listed_shells()
     }
+
+    /// `PRETTY_NAME` from `/etc/os-release`.
+    fn os_version(&self) -> String {
+        std::fs::read_to_string("/etc/os-release")
+            .ok()
+            .and_then(|text| {
+                text.lines()
+                    .find_map(|line| line.strip_prefix("PRETTY_NAME="))
+                    .map(|value| value.trim_matches('"').to_string())
+            })
+            .unwrap_or_else(|| "Linux".into())
+    }
 }
 
 fn passwd_shell() -> Option<PathBuf> {

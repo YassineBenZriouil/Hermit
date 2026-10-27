@@ -67,36 +67,64 @@ under 1 s; removing fish and rescanning removes it.
 ## 5. Shell installer (phase 7)
 
 - The Shells panel's "Available" list shows manifest shells not found on this machine, with the
-  method ("via Homebrew").
-- "Install fish" shows the exact command first ("Hermit will run `brew install fish`"), then runs
-  it in a new pane on confirmation.
-- Needs `sudo`: say so before running. The password prompt appears in the pane.
-- Success: the shell appears in the detected list and "Open fish in a new tab" is offered.
-- Failure: exit code, last lines of output, "Retry", "Copy log". Nothing is half-registered.
-- Missing package manager: names it and links to its install page.
+  method ("via Homebrew") and the license. When the package manager is missing, the row says so.
+- "Install fish" opens a dialog with the exact command ("Hermit will run this in a new tab…"),
+  whether admin rights are needed (sudo asks for the password in the tab; Hermit never sees it)
+  and the license, with "Install fish" and "Cancel".
+- The install runs in a new tab (panes come in phase 8), with a step label above the live output
+  ("Installing fish with Homebrew").
+- Success: once detection finds the shell, a toast "fish 3.7.1 is installed." with "Open fish in
+  a new tab", and the same button in the tab. If the manager exits 0 but the shell isn't found,
+  the tab says so and lists the places Hermit looked, with "Rescan".
+- Failure (or `Ctrl+C`): exit code, the last 20 lines of output, "Retry", "Copy log", "Close tab".
+  Nothing is registered: only detection adds a shell.
+- Missing package manager: the dialog names it and opens its official install page instead.
+  Hermit doesn't install package managers.
 
 **Acceptance:** fresh macOS with Homebrew: install fish from the app and open it in a tab without
 touching another terminal.
 
 ## 6. Split panes and profiles (phase 8)
 
-- Split right `⌘D`, split down `⌘⇧D`; each pane can run a different shell. Focus moves with
-  `⌘⌥←↑→↓`; panes resize by dragging the divider.
-- Profiles (shell + args + folder + env + theme) from settings; folder rules pick a profile
-  automatically.
+- Split right `⌘D` / `Ctrl+Shift+D`, split down `⌘⇧D` / `Ctrl+Shift+Alt+D`: the new pane runs the
+  same shell (or profile) in the same folder. In the shell picker, `⌘` / `Ctrl` + Enter or click
+  is "Split with…": the new pane runs the picked shell or profile instead.
+- Focus moves with `⌘⌥←↑→↓` (Windows / Linux: `Alt+←↑→↓`); the focused pane gets a 1px outline
+  only when several show. Zoom a pane with `⌘⇧↩` / `Ctrl+Shift+Enter`.
+- `⌘W` / `Ctrl+Shift+W` closes the focused pane (its sibling takes the space); the tab's last pane
+  closes the tab. The tab's close button closes every pane, asking first if programs run.
+- Dividers drag, or take focus and move with the arrow keys (`Home` / `End` for the limits);
+  they're `role="separator"` with their position as a value.
+- Past 8 panes in the window, newer panes draw with xterm's DOM renderer.
+- Profiles (shell, arguments, start folder, env, theme, icon) are added, edited and deleted in
+  Settings → Profiles, or in `config.toml`. The picker lists them above plain shells. A pane
+  running a profile uses its theme.
+- Folder rules (`[[folder_rules]]` in `config.toml`): a new tab opened in a matching folder
+  uses the rule's profile. Order: explicit pick, then folder rule, then the default shell.
 
 ## 7. Command palette and snippets (phase 9)
 
-- `⌘⇧P` / `Ctrl+Shift+P`: fuzzy search over every action (new tab in X, split, theme, settings)
-  and saved snippets.
-- A snippet is a command plus a target shell. Running it pastes into the focused pane if that
-  shell matches, else opens a tab in the target shell and runs it there.
-- Snippets are stored in `config.toml` and never run automatically.
+- `⌘⇧P` / `Ctrl+Shift+P`: fuzzy search over every action in the action table, plus one item per
+  shell and profile (new tab, split right with), theme, installable shell, snippet, saved layout
+  and open tab. Recently used items come first while the search is empty; "No commands match
+  `xyz`" otherwise. Esc closes and returns focus to the terminal.
+- A snippet is a command plus a target shell (`any` or a shell id) and an optional start folder.
+  Running it pastes into the focused pane (bracketed paste; Enter only with `run = true`) if that
+  pane runs the shell, else opens a tab in the target shell and runs it there.
+- Snippets are stored in `config.toml` (`[[snippets]]`), managed in Settings → Snippets, and never
+  run automatically.
+- Settings → Keyboard shortcuts lists every action: Change records the next key press (it needs
+  ⌘, ⌃, ⌥, Ctrl or Alt, or a function key), Reset goes back to the default. A shortcut already in
+  use names the other action, which loses it if you keep the new one. Changes go to `[keybindings]`.
 
-## 8. Saved sessions (phase 9, background server after 1.0)
+## 8. Saved layouts (phase 9, background server after 1.0)
 
-- "Save layout" stores tabs, splits, shells and folders. Restoring reopens them as new shells
-  (not the old processes).
+- "Save layout" (palette, or the action) stores tabs, split trees, shells or profiles, folders and
+  titles in `layouts/<name>.toml` next to `config.toml`. "Open layout" reopens them as new tabs
+  with new shells (not the old processes). Shells, profiles or folders missing on this machine
+  open with defaults and are listed in a dialog, never skipped silently.
+- "Reopen the last layout" (Settings → Terminal, off by default) keeps `layouts/Last session.toml`
+  in step with the open tabs and opens it at the next start instead of a fresh tab.
 - Later: `hermitd` keeps shells alive after the window closes (`ARCHITECTURE.md` §7).
 
 ## 9. Out of scope

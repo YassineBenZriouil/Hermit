@@ -473,6 +473,21 @@ touching another terminal, through the OS package manager.
 
 **Depends on:** phase 6.
 
+**Status (2026-10-27):** implemented, waiting for the owner's checks. Nothing was run or tested,
+and the **Tests** list is the owner's: `shells::install::plan(entry, os, distro, locate)` takes the
+OS key, the os-release ids and a locator, so plans per OS and distro and the rejection of bad
+`via` / package names can be tested without touching the machine (`distro_ids` parses
+`/etc/os-release`). Built, clippy-clean, linted and type-checked on macOS only; Windows and Linux
+not compiled locally. Homebrew names checked with `brew info` on 2026-10-27 (`powershell` is a
+formula now); winget, apt, dnf, pacman and zypper names not checked by hand yet (README table).
+Notes: panes don't exist until phase 8, so the install runs in a new **tab**; Rust rebuilds the
+plan and refuses to run when its argv differs from the one shown; apt / dnf / pacman / zypper run
+without `-y`, so their own confirmation shows in the tab; fish has no winget entry (no native
+Windows fish), PowerShell 7 has no Linux entry (it needs Microsoft's repository); closing a tab
+mid-install asks first; the toast is the app's first (`stores/toasts.ts`, `components/Toasts.tsx`)
+and stays until dismissed. A Windows app execution alias (`WindowsApps\winget.exe`) counts as
+present for both the plan and `PtyManager::spawn`.
+
 ### Tasks
 
 **Manifest `install` entries**
@@ -536,6 +551,20 @@ env and theme automatically.
 
 **Depends on:** phase 7.
 
+**Status (2026-10-27):** implemented, waiting for the owner's checks. Nothing was run or tested;
+the **Tests** list is the owner's: `lib/splitTree.ts` is pure (`splitPane`, `removePane`,
+`setRatio`, `layout`, `neighbour`), and in Rust `config::profiles::for_folder` /
+`start_folder` and `Settings::validate_profiles` take everything as arguments. Built, clippy-clean,
+linted and type-checked on macOS only. Decisions to confirm: focus is `Alt+arrows` off macOS (as
+in Windows Terminal; it takes Alt+arrow from shells that bind it); a new tab now starts in the
+focused pane's folder (needed for "opening a tab inside `~/work/win`"); "Split with…" is
+`⌘` / `Ctrl` + Enter or click in the existing shell picker rather than a separate menu; the
+GPU cap counts every pane in the window (hidden tabs hold WebGL contexts too); folder rules are
+edited in `config.toml` only (Settings lists them under their profile, and deleting or renaming a
+profile updates them). Known gap: xterm keeps `Tab` inside a terminal, so the keyboard path to a
+divider is from the tab bar (dividers come right after it); there's no shortcut to leave a
+terminal yet.
+
 ### Tasks
 
 **Panes**
@@ -583,6 +612,19 @@ Saving layouts (phase 9), broadcasting input to several panes (after 1.0).
 shell, and a working setup can be saved and reopened.
 
 **Depends on:** phase 8.
+
+**Status (2026-10-27):** implemented, waiting for the owner's checks. Nothing was run or tested;
+the **Tests** list is the owner's: `lib/actions.ts` (`ACTIONS`), `lib/fuzzy.ts` (`fuzzyScore`),
+`features/snippets/runSnippet.ts` (`runsIn`), and in Rust `config::layouts` (`to_toml`,
+`from_toml`, `check` with an `installed` callback). Built, clippy-clean, linted and type-checked
+on macOS only. Notes: the action table is `src/lib/actions.ts` (ids, titles, default shortcuts);
+handlers stay in `features/tabs/actions.ts` → `runCommand`, and per-shell, theme, snippet and
+layout items are built from live state in `features/palette/usePaletteItems.ts`. Recently used
+items are kept in the webview's `localStorage` (a per-machine convenience; lost if storage is
+cleared). A recorded shortcut needs ⌘ / ⌃ / ⌥ / Ctrl / Alt or a function key, so plain keys always
+reach the shell; keeping a conflicting shortcut removes it from the other action. A snippet's
+`cwd` applies only to the new tab it opens. "Reopen the last layout" autosaves 1 s after changes,
+so changes in the last second before quitting can be missed.
 
 ### Tasks
 
@@ -635,6 +677,29 @@ Persistent sessions (shells that survive closing the app), plugins, theme galler
 budgets and doesn't lose user data.
 
 **Depends on:** phase 9.
+
+**Status (2026-10-27):** the code tasks are implemented, waiting for the owner's checks; the rest
+of the phase is the owner's. Nothing was run or tested. Built, clippy-clean, linted and
+type-checked on macOS only; `npm audit --omit=dev` found 0 vulnerabilities; `cargo audit` /
+`cargo deny` aren't installed locally and run in CI's `audit` job.
+
+- Done in code: panic hook + recoverable error (`diagnostics.rs`, release `panic = "unwind"`);
+  `tauri-plugin-log` with rotation; Copy diagnostics (Settings → Help and the palette); screen
+  reader setting (`terminal.screen_reader`); `tauri-plugin-updater` (check at start at most once a
+  day, setting `app.check_for_updates`, "Check for updates" action, install only after asking);
+  `Release` workflow (tag → universal macOS `.dmg`, Windows `.msi` / `.exe`, Linux `.AppImage` /
+  `.deb` / `.rpm`, all unsigned, draft release with `latest.json`); CI `audit` job (`cargo deny`
+  with `src-tauri/deny.toml`, `npm audit`); capabilities limited to what's used; README install
+  steps (Gatekeeper, SmartScreen, Linux), updates, logs and releasing; copy fast checks clean (no
+  `TODO(copy)`, banned words or dashes).
+- Owner decisions taken: both plugins approved; bundle id stays `dev.hermit.app` for now; Windows
+  ships unsigned; the owner generates the update key (`npx tauri signer generate`) and replaces the
+  placeholder `plugins.updater.pubkey`. Until then, updates fail signature checks and nothing
+  installs.
+- Still the owner's: every measurement and the soak test, the test matrix, VoiceOver / NVDA
+  passes, the §15 self-check score, IPC fuzzing (tests), screenshots for the README, choosing
+  Hermit's own license (`deny.toml` lists what's compatible), `PROJECT.md` §13 open questions, the
+  update round trip 1.0 → 1.0.1.
 
 ### Tasks
 

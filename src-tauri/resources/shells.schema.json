@@ -1,20 +1,31 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Hermit shell manifest",
-    "description": "Every shell Hermit knows (docs/ARCHITECTURE.md §5). Read by src-tauri/src/shells/manifest.rs.",
+    "description": "Every shell Hermit knows (docs/ARCHITECTURE.md \u00a75). Read by src-tauri/src/shells/manifest.rs.",
     "type": "array",
     "items": {
         "type": "object",
         "additionalProperties": false,
         "required": ["id", "name", "license", "detect"],
         "properties": {
-            "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
-            "name": { "type": "string", "minLength": 1 },
-            "license": { "type": "string", "minLength": 1 },
+            "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]*$"
+            },
+            "name": {
+                "type": "string",
+                "minLength": 1
+            },
+            "license": {
+                "type": "string",
+                "minLength": 1
+            },
             "args": {
                 "description": "Arguments the shell starts with; omitted means the OS's login arguments (-l on macOS).",
                 "type": "array",
-                "items": { "type": "string" }
+                "items": {
+                    "type": "string"
+                }
             },
             "detect": {
                 "type": "object",
@@ -24,12 +35,17 @@
                     "names": {
                         "description": "Executable names looked up on PATH and in the OS's shell folders, without .exe.",
                         "type": "array",
-                        "items": { "type": "string", "pattern": "^[A-Za-z0-9._+-]+$" }
+                        "items": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9._+-]+$"
+                        }
                     },
                     "version_args": {
                         "description": "Arguments that print the version; empty skips the version check.",
                         "type": "array",
-                        "items": { "type": "string" }
+                        "items": {
+                            "type": "string"
+                        }
                     },
                     "version_regex": {
                         "description": "Finds the version in the check's output: the first capture group, else the whole match.",
@@ -40,16 +56,60 @@
                         "type": "object",
                         "additionalProperties": false,
                         "properties": {
-                            "macos": { "$ref": "#/$defs/paths" },
-                            "windows": { "$ref": "#/$defs/paths" },
-                            "linux": { "$ref": "#/$defs/paths" }
+                            "macos": {
+                                "$ref": "#/$defs/paths"
+                            },
+                            "windows": {
+                                "$ref": "#/$defs/paths"
+                            },
+                            "linux": {
+                                "$ref": "#/$defs/paths"
+                            }
                         }
+                    }
+                }
+            },
+            "install": {
+                "description": "Install methods per OS, in order of preference (docs/ARCHITECTURE.md \u00a75). On Linux the distro's own manager wins, else the first one present.",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "macos": {
+                        "$ref": "#/$defs/methods"
+                    },
+                    "windows": {
+                        "$ref": "#/$defs/methods"
+                    },
+                    "linux": {
+                        "$ref": "#/$defs/methods"
                     }
                 }
             }
         }
     },
     "$defs": {
-        "paths": { "type": "array", "items": { "type": "string" } }
+        "paths": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            }
+        },
+        "methods": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["via", "package"],
+                "properties": {
+                    "via": {
+                        "enum": ["brew", "winget", "apt", "dnf", "pacman", "zypper"]
+                    },
+                    "package": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9._+-]+$"
+                    }
+                }
+            }
+        }
     }
 }

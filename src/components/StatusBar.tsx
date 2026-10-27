@@ -1,11 +1,12 @@
 import { shortcutLabel } from '@/lib/keybindings';
 import { openShellsPanel, useShells } from '@/stores/shells';
-import { useTabs } from '@/stores/tabs';
+import { useFocusedPane, useTabs } from '@/stores/tabs';
 import styles from './StatusBar.module.css';
 
-/** Facts about the active tab's shell: name and version, grid size, encoding. */
+/** Facts about the focused pane's shell: name and version, grid size, encoding. */
 export function StatusBar() {
-    const tab = useTabs(state => state.tabs.find(t => t.id === state.activeId));
+    const activeId = useTabs(state => state.activeId);
+    const tab = useFocusedPane(activeId);
     const version = useShells(
         state => state.shells.find(shell => shell.id === tab?.shellId)?.version,
     );

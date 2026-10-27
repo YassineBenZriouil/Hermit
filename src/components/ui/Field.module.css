@@ -1,4 +1,4 @@
-/* Shared by SelectField, NumberField, ToggleField and RangeField. */
+/* Shared by SelectField, NumberField, ToggleField, RangeField and TextField. */
 
 .field {
     display: grid;
@@ -67,4 +67,10 @@
 .toggleRow[data-disabled='true'] {
     cursor: not-allowed;
     color: var(--text-muted);
+}
+
+.text {
+    inline-size: calc(var(--space-12) * 5);
+    max-inline-size: 100%;
+    font-family: var(--font-mono);
 }

@@ -3,6 +3,8 @@ import { Channel, invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { Effect, getCurrentWindow } from '@tauri-apps/api/window';
 import { readText, writeText } from '@tauri-apps/plugin-clipboard-manager';
+import { relaunch } from '@tauri-apps/plugin-process';
+import { check } from '@tauri-apps/plugin-updater';
 
 export type SessionId = number;
 
@@ -16,6 +18,8 @@ export type Spawned = {
     /** Hermit's default shell setting, when it named a shell that isn't installed and the
      * system's default started instead. */
     fallbackFrom: string | null;
+    /** The profile it started with (picked, or from a folder rule). */
+    profile: string | null;
 };
 
 export type PtyExit = {
@@ -30,13 +34,25 @@ type SpawnOptions = {
     onOutput: (bytes: Uint8Array) => void;
     /** A detected shell's id or an absolute path; Hermit's default shell when omitted. */
     shell?: string;
-    /** Absolute path; the home folder when omitted. */
+    /** A profile by name; wins over `shell`. Rust resolves its shell, arguments and env. */
+    profile?: string;
+    /** Lets a folder rule for `cwd` pick the profile when neither is given (new tabs). */
+    folderRules?: boolean;
+    /** Absolute path; the profile's folder, else the home folder, when omitted. */
     cwd?: string;
 };
 
-export function ptySpawn({ cols, rows, onOutput, shell, cwd }: SpawnOptions): Promise<Spawned> {
+export function ptySpawn({
+    cols,
+    rows,
+    onOutput,
+    shell,
+    profile,
+    folderRules,
+    cwd,
+}: SpawnOptions): Promise<Spawned> {
     const output = new Channel<ArrayBuffer>(buffer => onOutput(new Uint8Array(buffer)));
-    return invoke('pty_spawn', { shell, cwd, cols, rows, output });
+    return invoke('pty_spawn', { shell, profile, folderRules, cwd, cols, rows, output });
 }
 
 export function ptyWrite(id: SessionId, data: string): Promise<void> {
@@ -77,6 +93,8 @@ export type DetectedShell = {
     source: string;
     /** The shell the OS starts for this user. */
     systemDefault: boolean;
+    /** The manifest shell it is; `null` for an unknown shell or a WSL distro. */
+    manifestId: string | null;
 };
 
 /** Finds installed shells; `force` (Rescan) checks every version again. */
@@ -87,6 +105,47 @@ export function shellsDetect(force: boolean): Promise<DetectedShell[]> {
 /** The folders and files detection looks at. */
 export function shellsLocations(): Promise<string[]> {
     return invoke('shells_locations');
+}
+
+/** How a manifest shell installs here; `argv` is exactly what runs. */
+export type InstallPlan = {
+    shellId: string;
+    shellName: string;
+    license: string;
+    /** `brew`, `winget`, `apt`, `dnf`, `pacman` or `zypper`. */
+    method: string;
+    /** The package manager's name for people: "Homebrew". */
+    manager: string;
+    argv: string[];
+    /** Runs through `sudo`, which asks for a password in the tab. */
+    needsAdmin: boolean;
+    packageManagerFound: boolean;
+    installPage: string;
+};
+
+/** Manifest shells that aren't installed and can be installed on this OS. */
+export function shellsInstallable(): Promise<InstallPlan[]> {
+    return invoke('shells_installable');
+}
+
+type InstallOptions = {
+    plan: InstallPlan;
+    cols: number;
+    rows: number;
+    onOutput: (bytes: Uint8Array) => void;
+};
+
+/** Runs `plan` in a new terminal session. Rust rebuilds the plan and refuses if its argv differs
+ * from the one shown. */
+export function shellsInstall({ plan, cols, rows, onOutput }: InstallOptions): Promise<Spawned> {
+    const output = new Channel<ArrayBuffer>(buffer => onOutput(new Uint8Array(buffer)));
+    return invoke('shells_install', {
+        shellId: plan.shellId,
+        argv: plan.argv,
+        cols,
+        rows,
+        output,
+    });
 }
 
 /** Fires after each detection. */
@@ -106,6 +165,32 @@ export function readClipboard(): Promise<string> {
 
 export function writeClipboard(text: string): Promise<void> {
     return writeText(text);
+}
+
+/** Versions, OS, detected shells and the last 200 log lines, to paste into a bug report. */
+export function diagnostics(): Promise<string> {
+    return invoke('diagnostics');
+}
+
+/** A panic in Rust: the app keeps running, and the message is also in the log. */
+export function onAppError(handler: (message: string) => void): Promise<UnlistenFn> {
+    return listen<string>('app-error', event => handler(event.payload));
+}
+
+export type AvailableUpdate = { version: string; install: () => Promise<void> };
+
+/** Asks the update server (GitHub Releases) for a newer signed version; `null` when up to date.
+ * `install` downloads, checks the signature, installs and restarts Hermit. */
+export async function checkForUpdate(): Promise<AvailableUpdate | null> {
+    const update = await check();
+    if (!update) return null;
+    return {
+        version: update.version,
+        install: async () => {
+            await update.downloadAndInstall();
+            await relaunch();
+        },
+    };
 }
 
 export function closeWindow(): Promise<void> {
@@ -136,8 +221,50 @@ export type Settings = {
         confirm_multiline_paste: boolean;
         /** A detected shell's id or an absolute path; empty uses the system's default shell. */
         default_shell: string;
+        restore_last_layout: boolean;
+        /** xterm's screen reader mode: output is read out by VoiceOver / NVDA. */
+        screen_reader: boolean;
     };
+    app: {
+        check_for_updates: boolean;
+    };
+    profiles: Profile[];
+    folder_rules: FolderRule[];
+    snippets: Snippet[];
+    /** Action id → shortcut such as `Cmd+Shift+KeyD`; empty removes the default. */
+    keybindings: Record<string, string>;
 };
+
+/** A saved command for the palette. */
+export type Snippet = {
+    name: string;
+    command: string;
+    /** A detected shell's id, or `any`. */
+    shell: string;
+    /** Where a new tab for it starts (`~` allowed); empty is the home folder. */
+    cwd: string;
+    /** Press Enter after pasting it into a pane that already runs the shell. */
+    run: boolean;
+};
+
+/** A shell with its own arguments, folder, environment, theme and icon (config.toml). */
+export type Profile = {
+    name: string;
+    /** A detected shell's id or an absolute path; empty uses the default shell. */
+    shell: string;
+    /** Replaces the shell's own arguments when not empty. */
+    args: string[];
+    /** `~` is the home folder; empty starts there. */
+    cwd: string;
+    env: Record<string, string>;
+    /** A theme id; empty follows the app's theme. */
+    theme: string;
+    /** A name from `PROFILE_ICONS` (components/ProfileIcon.tsx); empty shows none. */
+    icon: string;
+};
+
+/** New tabs opened in `path` (or below it) use `profile`. */
+export type FolderRule = { path: string; profile: string };
 
 export type ThemeInfo = {
     id: string;
@@ -163,9 +290,55 @@ export function configLoad(): Promise<ConfigSnapshot> {
     return invoke('config_load');
 }
 
-/** Writes one setting to config.toml in place; `key` is `section.field`. */
-export function configSet(key: string, value: string | number | boolean): Promise<ConfigSnapshot> {
+/** Writes one setting to config.toml in place; `key` is `section.field`. `null` removes it, so
+ * its default applies again. */
+export function configSet(
+    key: string,
+    value: string | number | boolean | null,
+): Promise<ConfigSnapshot> {
     return invoke('config_set', { key, value });
+}
+
+/** Replaces every profile and folder rule in config.toml in one write. */
+export function configSetProfiles(
+    profiles: Profile[],
+    folderRules: FolderRule[],
+): Promise<ConfigSnapshot> {
+    return invoke('config_set_profiles', { profiles, folderRules });
+}
+
+export function configSetSnippets(snippets: Snippet[]): Promise<ConfigSnapshot> {
+    return invoke('config_set_snippets', { snippets });
+}
+
+/** A saved tab's split tree (`layouts/<name>.toml`). */
+export type LayoutNode =
+    | { kind: 'pane'; shell: string; profile: string; cwd: string; title: string }
+    | {
+          kind: 'split';
+          direction: 'row' | 'column';
+          ratio: number;
+          a: LayoutNode;
+          b: LayoutNode;
+      };
+
+export type Layout = {
+    tabs: { tree: LayoutNode; focused: number }[];
+    active: number;
+};
+
+export function layoutList(): Promise<string[]> {
+    return invoke('layout_list');
+}
+
+export function layoutSave(name: string, layout: Layout): Promise<void> {
+    return invoke('layout_save', { name, layout });
+}
+
+/** The layout with missing shells, profiles and folders replaced by defaults; `problems` says
+ * what was replaced. */
+export function layoutLoad(name: string): Promise<{ layout: Layout; problems: string[] }> {
+    return invoke('layout_load', { name });
 }
 
 /** Opens config.toml in the default editor. */

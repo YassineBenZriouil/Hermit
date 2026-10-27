@@ -7,6 +7,32 @@
             "names": ["zsh"],
             "version_args": ["--version"],
             "version_regex": "zsh (\\d+\\.\\d+(?:\\.\\d+)?)"
+        },
+        "install": {
+            "macos": [
+                {
+                    "via": "brew",
+                    "package": "zsh"
+                }
+            ],
+            "linux": [
+                {
+                    "via": "apt",
+                    "package": "zsh"
+                },
+                {
+                    "via": "dnf",
+                    "package": "zsh"
+                },
+                {
+                    "via": "pacman",
+                    "package": "zsh"
+                },
+                {
+                    "via": "zypper",
+                    "package": "zsh"
+                }
+            ]
         }
     },
     {
@@ -17,19 +43,77 @@
             "names": ["bash"],
             "version_args": ["--version"],
             "version_regex": "version (\\d+\\.\\d+(?:\\.\\d+)?)"
+        },
+        "install": {
+            "macos": [
+                {
+                    "via": "brew",
+                    "package": "bash"
+                }
+            ],
+            "linux": [
+                {
+                    "via": "apt",
+                    "package": "bash"
+                },
+                {
+                    "via": "dnf",
+                    "package": "bash"
+                },
+                {
+                    "via": "pacman",
+                    "package": "bash"
+                },
+                {
+                    "via": "zypper",
+                    "package": "bash"
+                }
+            ]
         }
     },
     {
         "id": "sh",
         "name": "sh",
         "license": "varies",
-        "detect": { "names": ["sh"], "version_args": [] }
+        "detect": {
+            "names": ["sh"],
+            "version_args": []
+        }
     },
     {
         "id": "dash",
         "name": "dash",
         "license": "BSD-3-Clause",
-        "detect": { "names": ["dash"], "version_args": [] }
+        "detect": {
+            "names": ["dash"],
+            "version_args": []
+        },
+        "install": {
+            "macos": [
+                {
+                    "via": "brew",
+                    "package": "dash"
+                }
+            ],
+            "linux": [
+                {
+                    "via": "apt",
+                    "package": "dash"
+                },
+                {
+                    "via": "dnf",
+                    "package": "dash"
+                },
+                {
+                    "via": "pacman",
+                    "package": "dash"
+                },
+                {
+                    "via": "zypper",
+                    "package": "dash"
+                }
+            ]
+        }
     },
     {
         "id": "fish",
@@ -39,6 +123,32 @@
             "names": ["fish"],
             "version_args": ["--version"],
             "version_regex": "version (\\d+\\.\\d+(?:\\.\\d+)?)"
+        },
+        "install": {
+            "macos": [
+                {
+                    "via": "brew",
+                    "package": "fish"
+                }
+            ],
+            "linux": [
+                {
+                    "via": "apt",
+                    "package": "fish"
+                },
+                {
+                    "via": "dnf",
+                    "package": "fish"
+                },
+                {
+                    "via": "pacman",
+                    "package": "fish"
+                },
+                {
+                    "via": "zypper",
+                    "package": "fish"
+                }
+            ]
         }
     },
     {
@@ -54,6 +164,20 @@
                 "windows": ["%ProgramFiles%\\PowerShell\\*\\pwsh.exe"],
                 "linux": ["/opt/microsoft/powershell/*/pwsh"]
             }
+        },
+        "install": {
+            "macos": [
+                {
+                    "via": "brew",
+                    "package": "powershell"
+                }
+            ],
+            "windows": [
+                {
+                    "via": "winget",
+                    "package": "Microsoft.PowerShell"
+                }
+            ]
         }
     },
     {
@@ -82,7 +206,9 @@
             "names": [],
             "version_args": ["/d", "/c", "ver"],
             "version_regex": "Version (\\d+(?:\\.\\d+)+)",
-            "paths": { "windows": ["%ComSpec%", "%SystemRoot%\\System32\\cmd.exe"] }
+            "paths": {
+                "windows": ["%ComSpec%", "%SystemRoot%\\System32\\cmd.exe"]
+            }
         }
     },
     {
@@ -101,6 +227,14 @@
                     "%USERPROFILE%\\scoop\\apps\\git\\current\\bin\\bash.exe"
                 ]
             }
+        },
+        "install": {
+            "windows": [
+                {
+                    "via": "winget",
+                    "package": "Git.Git"
+                }
+            ]
         }
     },
     {
@@ -111,6 +245,26 @@
             "names": ["nu"],
             "version_args": ["--version"],
             "version_regex": "(\\d+\\.\\d+\\.\\d+)"
+        },
+        "install": {
+            "macos": [
+                {
+                    "via": "brew",
+                    "package": "nushell"
+                }
+            ],
+            "windows": [
+                {
+                    "via": "winget",
+                    "package": "Nushell.Nushell"
+                }
+            ],
+            "linux": [
+                {
+                    "via": "pacman",
+                    "package": "nushell"
+                }
+            ]
         }
     },
     {
@@ -121,6 +275,28 @@
             "names": ["ksh", "ksh93", "mksh"],
             "version_args": ["--version"],
             "version_regex": "(93[a-z+]*(?:/\\d+(?:\\.\\d+)*)?)"
+        },
+        "install": {
+            "macos": [
+                {
+                    "via": "brew",
+                    "package": "ksh93"
+                }
+            ],
+            "linux": [
+                {
+                    "via": "apt",
+                    "package": "ksh"
+                },
+                {
+                    "via": "dnf",
+                    "package": "ksh"
+                },
+                {
+                    "via": "zypper",
+                    "package": "ksh"
+                }
+            ]
         }
     },
     {
@@ -131,6 +307,32 @@
             "names": ["tcsh"],
             "version_args": ["--version"],
             "version_regex": "tcsh (\\d+\\.\\d+\\.\\d+)"
+        },
+        "install": {
+            "macos": [
+                {
+                    "via": "brew",
+                    "package": "tcsh"
+                }
+            ],
+            "linux": [
+                {
+                    "via": "apt",
+                    "package": "tcsh"
+                },
+                {
+                    "via": "dnf",
+                    "package": "tcsh"
+                },
+                {
+                    "via": "pacman",
+                    "package": "tcsh"
+                },
+                {
+                    "via": "zypper",
+                    "package": "tcsh"
+                }
+            ]
         }
     },
     {
@@ -142,6 +344,24 @@
             "names": ["elvish"],
             "version_args": ["-version"],
             "version_regex": "(\\d+\\.\\d+\\.\\d+)"
+        },
+        "install": {
+            "macos": [
+                {
+                    "via": "brew",
+                    "package": "elvish"
+                }
+            ],
+            "linux": [
+                {
+                    "via": "apt",
+                    "package": "elvish"
+                },
+                {
+                    "via": "pacman",
+                    "package": "elvish"
+                }
+            ]
         }
     },
     {
@@ -152,6 +372,28 @@
             "names": ["xonsh"],
             "version_args": ["--version"],
             "version_regex": "(\\d+\\.\\d+\\.\\d+)"
+        },
+        "install": {
+            "macos": [
+                {
+                    "via": "brew",
+                    "package": "xonsh"
+                }
+            ],
+            "linux": [
+                {
+                    "via": "apt",
+                    "package": "xonsh"
+                },
+                {
+                    "via": "dnf",
+                    "package": "xonsh"
+                },
+                {
+                    "via": "pacman",
+                    "package": "xonsh"
+                }
+            ]
         }
     }
 ]

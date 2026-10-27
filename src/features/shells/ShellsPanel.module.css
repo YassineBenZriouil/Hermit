@@ -101,3 +101,10 @@
 .note {
     margin-block-start: var(--space-3);
 }
+
+.heading {
+    margin-block-start: var(--space-6);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    font-weight: var(--weight-semibold);
+}

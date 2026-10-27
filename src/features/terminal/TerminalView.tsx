@@ -7,7 +7,9 @@ import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal, type ITerminalOptions } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { requestCloseTab } from '@/features/tabs/actions';
+import { InstallNotice } from '@/features/shells/InstallNotice';
+import { InstallStep } from '@/features/shells/InstallStep';
+import { requestClosePane } from '@/features/tabs/actions';
 import { openUrl, readClipboard, writeClipboard, type Settings, type ThemeInfo } from '@/lib/ipc';
 import { isMac, linkModifierHeld } from '@/lib/keybindings';
 import { askConfirm } from '@/stores/confirm';
@@ -17,7 +19,7 @@ import {
     useSettingsValue,
     useTerminalTheme,
 } from '@/stores/settings';
-import { getTab, updateTab } from '@/stores/tabs';
+import { getPane, updatePane, useTabs } from '@/stores/tabs';
 import { searchDecorations, xtermTheme } from '@/theme/terminalTheme';
 import { ringBell } from './bell';
 import { FindBar } from './FindBar';
@@ -50,6 +52,17 @@ function cwdFromOsc7(data: string): string | null {
     }
 }
 
+/** Everything in the terminal's buffer as plain text, trailing blank lines dropped. */
+function bufferText(term: Terminal): string {
+    const buffer = term.buffer.active;
+    const lines: string[] = [];
+    for (let i = 0; i < buffer.length; i++) {
+        lines.push(buffer.getLine(i)?.translateToString(true) ?? '');
+    }
+    while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+    return lines.join('\n');
+}
+
 const lineCount = (text: string) => text.replace(/\r?\n$/, '').split(/\r\n|\r|\n/).length;
 
 /** The chosen family, then the bundled font and its fallback for glyphs it lacks. */
@@ -70,10 +83,15 @@ function liveOptions(
         cursorStyle: terminal.cursor_style,
         cursorBlink: terminal.cursor_blink,
         scrollback: terminal.scrollback,
-        theme: xtermTheme(theme, transparent ? appearance.background_opacity : 1),
+        theme: xtermTheme(theme, transparent && appearance.background_opacity < 1),
         macOptionIsMeta: terminal.option_as_meta_left,
+        screenReaderMode: terminal.screen_reader,
     };
 }
+
+/** WebKit allows about 16 WebGL contexts per page; past this many panes, newer ones draw with
+ * xterm's DOM renderer (PERFORMANCE.md §2.5). */
+const MAX_GPU_PANES = 8;
 
 /** WebGL draws faster but can't join ligatures, so ligatures use xterm's DOM renderer. */
 function setGpuRenderer(term: Terminal, webgl: RefObject<WebglAddon | null>, on: boolean) {
@@ -95,9 +113,9 @@ function setGpuRenderer(term: Terminal, webgl: RefObject<WebglAddon | null>, on:
     }
 }
 
-/** One xterm.js terminal running one shell, for tab `tabId`. The Terminal lives outside React
- * renders; the tab store gets its size, title and folder. */
-export function TerminalView({ tabId }: { tabId: number }) {
+/** One xterm.js terminal running one shell, for pane `paneId`. The Terminal lives outside React
+ * renders; the tabs store gets its size, title and folder. */
+export function TerminalView({ paneId }: { paneId: number }) {
     const host = useRef<HTMLDivElement>(null);
     const fit = useRef<FitAddon | null>(null);
     const webgl = useRef<WebglAddon | null>(null);
@@ -106,8 +124,20 @@ export function TerminalView({ tabId }: { tabId: number }) {
     const [findRequest, setFindRequest] = useState(0);
     const [bellFlash, setBellFlash] = useState(false);
     const settings = useSettingsValue(all => all);
-    const theme = useTerminalTheme();
-    const { status, restart, dismissFallback } = usePty(term, tabId);
+    const profile = useTabs(state => state.panes[paneId]?.profile ?? null);
+    const theme = useTerminalTheme(profile);
+    const { status, restart, dismissFallback } = usePty(term, paneId);
+    const install = useTabs(state => state.panes[paneId]?.install ?? null);
+    // the oldest panes keep the GPU; ids grow, so the rank is the count of smaller ids
+    const gpuAllowed = useTabs(
+        state => Object.keys(state.panes).filter(id => Number(id) < paneId).length < MAX_GPU_PANES,
+    );
+    const alone = useTabs(state => {
+        const tabId = state.panes[paneId]?.tabId;
+        return state.tabs.find(tab => tab.id === tabId)?.layout.kind !== 'split';
+    });
+    const closeLabel = alone ? 'Close tab' : 'Close pane';
+    const close = () => void requestClosePane(paneId);
 
     useEffect(() => {
         const element = host.current;
@@ -122,7 +152,11 @@ export function TerminalView({ tabId }: { tabId: number }) {
             if (disposed) return;
             const transparent = background_opacity < 1;
             const terminal = new Terminal({
-                ...liveOptions(initial, currentTerminalTheme(), transparent),
+                ...liveOptions(
+                    initial,
+                    currentTerminalTheme(getPane(paneId)?.profile ?? null),
+                    transparent,
+                ),
                 allowTransparency: transparent, // fixed once the terminal exists
                 allowProposedApi: true, // unicode11 and search decorations need it
             });
@@ -139,18 +173,17 @@ export function TerminalView({ tabId }: { tabId: number }) {
             );
             terminal.loadAddon(new ClipboardAddon(undefined, osc52));
             terminal.open(element);
-            setGpuRenderer(terminal, webgl, !initial.appearance.ligatures);
             fitAddon.fit();
             fit.current = fitAddon;
-            updateTab(tabId, { cols: terminal.cols, rows: terminal.rows });
+            updatePane(paneId, { cols: terminal.cols, rows: terminal.rows });
 
             const flashMs = parseFloat(token('--duration-base'));
             const reports = [
-                terminal.onResize(({ cols, rows }) => updateTab(tabId, { cols, rows })),
-                terminal.onTitleChange(title => updateTab(tabId, { title })),
+                terminal.onResize(({ cols, rows }) => updatePane(paneId, { cols, rows })),
+                terminal.onTitleChange(title => updatePane(paneId, { title })),
                 terminal.parser.registerOscHandler(7, data => {
                     const cwd = cwdFromOsc7(data);
-                    if (cwd) updateTab(tabId, { cwd });
+                    if (cwd) updatePane(paneId, { cwd });
                     return true;
                 }),
                 terminal.onBell(() => {
@@ -200,7 +233,7 @@ export function TerminalView({ tabId }: { tabId: number }) {
             setTerm(null);
             setSearch(null);
         };
-    }, [tabId]);
+    }, [paneId]);
 
     // settings and theme changes apply to the running terminal
     useEffect(() => {
@@ -210,13 +243,13 @@ export function TerminalView({ tabId }: { tabId: number }) {
         void document.fonts.load(`${font_size}px "${font_family}"`).finally(() => {
             if (cancelled) return;
             term.options = liveOptions(settings, theme, Boolean(term.options.allowTransparency));
-            setGpuRenderer(term, webgl, !ligatures);
+            setGpuRenderer(term, webgl, !ligatures && gpuAllowed);
             fit.current?.fit();
         });
         return () => {
             cancelled = true;
         };
-    }, [term, settings, theme]);
+    }, [term, settings, theme, gpuAllowed]);
 
     useEffect(() => {
         const element = host.current;
@@ -226,7 +259,7 @@ export function TerminalView({ tabId }: { tabId: number }) {
             if (!text) return;
             const lines = lineCount(text);
             if (lines > 1 && currentSettings().terminal.confirm_multiline_paste) {
-                const shell = getTab(tabId)?.shellName || 'the shell';
+                const shell = getPane(paneId)?.shellName || 'the shell';
                 const ok = await askConfirm({
                     title: `Paste ${lines} lines?`,
                     body: `${shell} may run each line as a command as soon as it's pasted.`,
@@ -249,7 +282,7 @@ export function TerminalView({ tabId }: { tabId: number }) {
         };
         element.addEventListener('paste', onPaste, true);
 
-        const unregister = registerTerminal(tabId, {
+        const unregister = registerTerminal(paneId, {
             copy: () => {
                 const selection = term.getSelection();
                 if (selection) void writeClipboard(selection);
@@ -257,13 +290,18 @@ export function TerminalView({ tabId }: { tabId: number }) {
             paste: () => void readClipboard().then(pasteText),
             openFind: () => setFindRequest(n => n + 1),
             focus: () => term.focus(),
+            insert: (text, run) => {
+                term.paste(text);
+                if (run) term.input('\r');
+                term.focus();
+            },
         });
 
         return () => {
             element.removeEventListener('paste', onPaste, true);
             unregister();
         };
-    }, [term, tabId]);
+    }, [term, paneId]);
 
     const closeFind = () => {
         setFindRequest(0);
@@ -272,6 +310,7 @@ export function TerminalView({ tabId }: { tabId: number }) {
 
     return (
         <div className={styles.pane} data-bell={bellFlash}>
+            {install && <InstallStep plan={install} status={status} />}
             <div
                 ref={host}
                 className={styles.terminal}
@@ -285,12 +324,24 @@ export function TerminalView({ tabId }: { tabId: number }) {
                     onClose={closeFind}
                 />
             )}
-            <SessionNotice
-                status={status}
-                onRestart={restart}
-                onClose={() => void requestCloseTab(tabId)}
-                onDismissFallback={dismissFallback}
-            />
+            {install ? (
+                <InstallNotice
+                    plan={install}
+                    status={status}
+                    readLog={() => (term ? bufferText(term) : '')}
+                    onRetry={restart}
+                    closeLabel={closeLabel}
+                    onClose={close}
+                />
+            ) : (
+                <SessionNotice
+                    status={status}
+                    onRestart={restart}
+                    closeLabel={closeLabel}
+                    onClose={close}
+                    onDismissFallback={dismissFallback}
+                />
+            )}
         </div>
     );
 }

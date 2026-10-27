@@ -26,6 +26,10 @@ toml_edit = "0.25.17"
 notify = "8.2.1"
 fontdb = "0.24.0"
 regex = "1.13.1"
+tauri-plugin-log = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+log = "0.4"
 
 [lints.rust]
 unsafe_code = "deny"
@@ -38,5 +42,7 @@ all = { level = "warn", priority = -1 }
 codegen-units = 1
 lto = "thin"
 opt-level = 3
-panic = "abort"
+# unwind, not abort: a panic stops one command or session thread, and the app keeps running
+# (PHASES.md phase 10); the hook in diagnostics.rs logs it and tells the window
+panic = "unwind"
 strip = true

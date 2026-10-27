@@ -4,7 +4,8 @@
     flex-direction: column;
     flex: 1;
     min-height: 0;
-    background: var(--window-bg, var(--bg));
+    /* --terminal-bg: the theme background at background_opacity, set while see-through */
+    background: var(--terminal-bg, var(--window-bg, var(--bg)));
 }
 
 /* visual bell: one frame-long outline, no animation, so reduced motion needs nothing extra */
@@ -26,4 +27,9 @@
 
 .terminal[data-ligatures='false'] :global(.xterm-rows) {
     font-variant-ligatures: none;
+}
+
+/* xterm.css paints its viewport #000, which shows through the see-through theme background */
+:global(:root[data-translucent]) .terminal :global(.xterm-viewport) {
+    background-color: transparent;
 }

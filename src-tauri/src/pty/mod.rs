@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::mem;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Condvar, Mutex};
@@ -104,14 +104,15 @@ pub struct PtyManager {
 }
 
 impl PtyManager {
-    /// Starts `shell` with `args` (`None`: the OS's login arguments) in a new PTY and streams its
-    /// output to `output`.
+    /// Starts `shell` with `args` (`None`: the OS's login arguments) and extra `env` in a new PTY
+    /// and streams its output to `output`.
     #[allow(clippy::too_many_arguments)] // one per pty_spawn argument
     pub fn spawn(
         &self,
         app: AppHandle,
         shell: PathBuf,
         args: Option<Vec<String>>,
+        env: &[(String, String)],
         cwd: Option<PathBuf>,
         cols: u16,
         rows: u16,
@@ -149,6 +150,10 @@ impl PtyManager {
             if cmd.get_env(key).is_none() {
                 cmd.env(key, value);
             }
+        }
+        // a profile's variables win over inherited ones
+        for (key, value) in env {
+            cmd.env(key, value);
         }
 
         let mut child = pair
@@ -321,7 +326,8 @@ fn grid(cols: u16, rows: u16) -> Result<PtySize, PtyError> {
 }
 
 fn existing_absolute(path: PathBuf) -> Result<PathBuf, PtyError> {
-    if path.is_absolute() && Path::exists(&path) {
+    // symlink_metadata also accepts Windows app execution aliases (`WindowsApps\winget.exe`)
+    if path.is_absolute() && (path.exists() || path.symlink_metadata().is_ok()) {
         Ok(path)
     } else {
         Err(PtyError::InvalidPath(path.display().to_string()))

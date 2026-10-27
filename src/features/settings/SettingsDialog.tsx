@@ -8,9 +8,13 @@ import { RangeField } from '@/components/ui/RangeField';
 import { SelectField, type SelectOption } from '@/components/ui/SelectField';
 import { ToggleField } from '@/components/ui/ToggleField';
 import { configOpen, monospaceFonts, type Settings } from '@/lib/ipc';
-import { isMac, shortcutList } from '@/lib/keybindings';
+import { isMac } from '@/lib/keybindings';
 import { closeSettings, setSetting, useSettings, useSnapshot } from '@/stores/settings';
 import { isHermitDefault, useShells } from '@/stores/shells';
+import { HelpSection } from './HelpSection';
+import { KeybindingsSection } from './KeybindingsSection';
+import { ProfilesSection } from './ProfilesSection';
+import { SnippetsSection } from './SnippetsSection';
 import styles from './SettingsDialog.module.css';
 
 type Appearance = Settings['appearance'];
@@ -181,7 +185,7 @@ export function SettingsDialog() {
                 />
                 <RangeField
                     label="Background opacity"
-                    description="Terminal background only. Takes effect in new tabs."
+                    description="Terminal background only. Takes effect in new tabs and panes."
                     value={appearance.background_opacity * 100}
                     min={30}
                     max={100}
@@ -252,30 +256,31 @@ export function SettingsDialog() {
                     </>
                 )}
                 <ToggleField
+                    label="Reopen the last layout"
+                    description="At start, reopen the tabs and panes you had: new shells in the same folders."
+                    checked={terminal.restore_last_layout}
+                    onChange={value => setSetting('terminal', 'restore_last_layout', value)}
+                />
+                <ToggleField
+                    label="Screen reader support"
+                    description="VoiceOver and NVDA read terminal output aloud. Off by default because it slows busy terminals."
+                    checked={terminal.screen_reader}
+                    onChange={value => setSetting('terminal', 'screen_reader', value)}
+                />
+                <ToggleField
                     label="Ask before pasting several lines"
                     checked={terminal.confirm_multiline_paste}
                     onChange={value => setSetting('terminal', 'confirm_multiline_paste', value)}
                 />
             </section>
 
-            <section className={styles.section} aria-labelledby="settings-shortcuts">
-                <h3 id="settings-shortcuts" className={styles.heading}>
-                    Keyboard shortcuts
-                </h3>
-                <table className={styles.shortcuts}>
-                    <tbody>
-                        {shortcutList().map(row => (
-                            <tr key={row.title}>
-                                <th scope="row">{row.title}</th>
-                                <td>
-                                    <kbd>{row.keys}</kbd>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-                <p className={styles.note}>Changing shortcuts comes in a later version.</p>
-            </section>
+            <ProfilesSection />
+
+            <SnippetsSection />
+
+            <KeybindingsSection />
+
+            <HelpSection />
 
             <p className={styles.note}>
                 Saved to <code className={styles.path}>{path}</code>

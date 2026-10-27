@@ -1,3 +1,6 @@
+use tauri::AppHandle;
+
+use crate::diagnostics;
 use crate::platform::{OS, Platform};
 
 /// Schemes a link in terminal output may open (ARCHITECTURE.md §8).
@@ -17,4 +20,12 @@ pub async fn open_url(url: String) -> Result<(), String> {
     }
     OS.open(&url)
         .map_err(|e| format!("couldn't open {url}: {e}"))
+}
+
+/// Versions, OS, detected shells and the last log lines, for "Copy diagnostics".
+#[tauri::command]
+pub async fn diagnostics(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || diagnostics::report(&app))
+        .await
+        .map_err(|e| e.to_string())
 }
