@@ -60,6 +60,14 @@ impl Platform for MacOs {
         unix::listed_shells()
     }
 
+    fn login_path(&self) -> Option<std::ffi::OsString> {
+        unix::login_path(&self.default_shell())
+    }
+
+    fn config_dir(&self) -> PathBuf {
+        super::home_dir().join("Library/Application Support")
+    }
+
     fn os_version(&self) -> String {
         let version = Command::new("/usr/bin/sw_vers")
             .arg("-productVersion")

@@ -49,6 +49,14 @@ order** and **when a step is done**; it doesn't restate those rules.
 | 8 | Split panes and profiles | Several shells side by side; per-folder profiles | Focus and resize bugs |
 | 9 | Palette, snippets, saved layouts | Power-user workflow | Scope creep |
 | 10 | Hardening and release 1.0 | Release builds on 3 OSes with updates (macOS unsigned) | Gatekeeper friction, perf regressions |
+| 11 | Control API core | Programs drive terminals through a local socket and `hermit ctl` | Sessions owned by Rust without breaking panes |
+| 12 | MCP adapter | Claude Code, Codex, Gemini CLI… discover and call Hermit's tools | MCP client differences |
+| 13 | Agent providers and orchestration | An orchestrator agent launches, briefs and watches worker agents | Detecting an agent's state from a terminal |
+| 14 | Agent grid | Agents shown as an equal grid with minimal status | Layout churn while terminals start |
+| 15 | Permissions and recovery | Approvals, per-agent limits, restoring agents after a restart | Safe defaults without nagging |
+
+Phases 11 to 15 (agent orchestration, owner's request 2026-11-24) started before phase 10's checks
+were done, by the owner's choice. Hermit stays a terminal: it runs agents, it isn't one.
 
 ---
 
@@ -761,6 +769,145 @@ Everything in the backlog below.
 - macOS builds are never Apple-signed, so Gatekeeper warns on first open; the README must say how
   to open it. Windows certificate: decide early in this phase.
 - SmartScreen reputation takes downloads to build even when signed.
+
+---
+
+## Phase 11: Control API core
+
+**Goal:** programs (scripts now, agents from phase 12) can create, drive, read and close
+terminals through one native API, without the UI in the way (`ARCHITECTURE.md` §9).
+
+**Depends on:** phase 8 (panes); started before phase 10's checks by the owner's choice.
+
+**Status (2026-11-24):** implemented, waiting for the owner's checks. Nothing was run or tested.
+Built, clippy-clean, formatted, linted and type-checked on macOS only; the Windows named pipe and
+the Linux socket path are written but not compiled for those OSes (the Windows cross-check needs a
+Windows C toolchain). New dependencies, approved by the owner: `interprocess` (local sockets) and
+`getrandom` (the token; already in the build through Tauri). tokio was approved but isn't needed:
+the server uses a thread per connection.
+
+### Tasks
+- [x] Sessions owned by Rust: a 1 MB output history per session, start without a pane, attach a
+      pane later (`pty_attach` replays the history), running / exited state, the last 32 exited
+      sessions kept for their exit code and output.
+- [x] One launch resolver (`launch.rs`) for panes and the API: profile, shell, folder rule,
+      default shell.
+- [x] Control API (`control/api.rs`): `hermit.info`, `terminal.list` / `create` / `write` /
+      `interrupt` / `read` / `wait` / `status` / `close` / `focus` / `rename`; structured errors
+      with a stable `kind`.
+- [x] Local socket server (`control/server.rs`): Unix socket `0600` in a `0700` folder, named pipe
+      per user on Windows; newline JSON-RPC 2.0; `hermit.auth` with a per-launch token first;
+      64 connections at most; never a network port.
+- [x] Audit log `control/audit.log` (method, session, caller, outcome; never terminal text).
+- [x] `HERMIT_CONTROL` and `HERMIT_SESSION_ID` in every terminal; never the token.
+- [x] `hermit ctl <method> [json]` from the same binary.
+- [x] Webview bridge (`features/control/useControlBridge.ts`): applies open / close / focus /
+      rename and reports tabs and panes back (`control_sync`).
+- [x] Pulled forward from phase 14 at the owner's request: `placement: grid`,
+      `terminal.arrange`, the "Arrange panes in a grid" action; a new terminal goes next to the
+      caller's own pane.
+- [ ] Owner: the checks below.
+
+### Done when
+- [ ] Panes work as before: typing, resize, exit notice, restart, install tabs, splits, layouts.
+- [ ] `hermit ctl create '{"command": "ls"}'` opens a tab showing `ls` output; `read` returns it as
+      plain text; `wait` with `quiet` and `match` returns when expected; `close` closes the pane.
+- [ ] `create` with `"placement": "right"` and a `target` splits that session's pane; `focus:
+      false` leaves the active tab alone.
+- [ ] A wrong or missing token is refused and logged; the socket and token are gone after quitting.
+- [ ] `program` finds a CLI in `~/.local/bin` when Hermit was opened from the Dock.
+- [ ] Six `create` calls with `"placement": "grid"` from one terminal give seven equal cells in
+      that tab (3 × 3, last row shared); closing one re-arranges the rest.
+
+### Out of scope
+MCP (phase 12), agents (13), grid layouts and workspaces through the API (14), approvals and
+per-client permissions (15). Any authenticated client may do everything in this phase.
+
+### Risks
+- The webview owns where panes are, so layout calls fail when the window can't answer; a created
+  session keeps running and comes back with a `warning`.
+- A pane that restarts an API session starts the default shell, not the original program.
+- `hermit ctl` prints nothing on Windows release builds (GUI subsystem); phase 12 decides.
+
+---
+
+## Phase 12: MCP adapter
+
+**Goal:** any MCP client discovers Hermit's tools and calls them, through `hermit mcp` (stdio),
+which only translates to the control API.
+
+**Depends on:** phase 11.
+
+### Tasks
+- [ ] `hermit mcp`: MCP over stdio (initialize, tools/list, tools/call), one tool per API method
+      (`create_terminal`, `close_terminal`, `split_terminal`, `execute_command`,
+      `read_terminal_output`, `get_terminal_status`, `list_terminals`, `set_working_directory`,
+      `focus_terminal`), JSON schemas from the API's params.
+- [ ] Setup lines for Claude Code, Codex, Gemini CLI, OpenCode, Cursor and Claude Desktop in the
+      README; Windows console output for `hermit ctl` / `hermit mcp`.
+- [ ] Audit entries name the MCP client.
+
+### Done when
+- [ ] Claude Code inside a Hermit terminal lists the tools and runs a command in a new pane.
+
+### Out of scope
+Launching agents (13).
+
+---
+
+## Phase 13: Agent providers and orchestration
+
+**Goal:** an orchestrator agent turns a task into worker agents, each in its own terminal, and
+coordinates them through Hermit.
+
+**Depends on:** phase 12.
+
+### Tasks
+- [ ] Provider manifest (data, like `shells.json`): Claude Code, Codex CLI, Gemini CLI, OpenCode,
+      custom; how each is detected, launched (args, initial prompt), and how its state is read.
+      Users override executable, args and instructions in `config.toml`.
+- [ ] Agent registry in Rust: id, name, role, session, task, folder, status (idle, working,
+      waiting, completed, failed).
+- [ ] Messages: per-agent inbox, `post` / `read` / `wait`, task state reported by the agent.
+- [ ] `launch_agent`, `create_workspace` (several agents at once), cancel, retry, timeout.
+- [ ] Orchestrator instructions shipped as an MCP prompt.
+
+### Done when
+- [ ] "Create six agents for these six features" from Claude Code ends with six running workers
+      the orchestrator watches and collects results from.
+
+---
+
+## Phase 14: Agent grid
+
+**Goal:** agents shown as equal panes, arranged automatically, with minimal status.
+
+**Depends on:** phase 13.
+
+### Tasks
+- [x] Grid arrangement (done in phase 11): equal cells from the window's shape or `columns`.
+- [ ] `arrange_terminal_grid` as an MCP tool (phase 12 exposes `terminal.arrange`); moving panes
+      between cells by hand.
+- [ ] Status dot and orchestrator marker in the pane: design proposal to the owner first
+      (`DESIGN.md`), no dashboards or cards.
+- [ ] Add and remove agents without remounting the others.
+- [ ] Workspaces through the API: save, restore, list.
+
+---
+
+## Phase 15: Permissions and recovery
+
+**Goal:** agents can't do more than the user allowed, and a restart doesn't lose the team.
+
+**Depends on:** phase 13.
+
+### Tasks
+- [ ] Per-client and per-agent permissions (which methods, which folders), set in `config.toml`.
+- [ ] Approval prompt (`askConfirm`) for sensitive calls: closing terminals it didn't create,
+      writing to the user's own panes, launching outside allowed folders.
+- [ ] Secrets: an env allow-list for agents; values never written to the audit log.
+- [ ] Recovery: on start, offer to reopen the last agent workspace and relaunch each agent with its
+      provider's resume flag. Real survival across quits needs `hermitd` (backlog).
 
 ---
 

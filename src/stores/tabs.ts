@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import type { InstallPlan, Layout, LayoutNode, SessionId } from '@/lib/ipc';
 import {
+    gridColumns,
+    gridTree,
     leaf,
     paneIds,
     removePane as removeFromTree,
@@ -26,6 +28,11 @@ export type TerminalPane = {
     shellName: string;
     /** Set by the program through OSC 0 / 2; empty when it never set one. */
     title: string;
+    /** Set through the control API; shown instead of `title` when not empty. */
+    name: string;
+    /** A session the control API started, which this pane shows instead of starting its own
+     * (cleared once attached, so a restart starts a shell). */
+    attachSession: SessionId | null;
     /** From OSC 7 when the shell reports it (docs/SHELL_INTEGRATION.md). */
     cwd: string;
     cols: number;
@@ -47,13 +54,24 @@ export type Tab = {
     focusedPaneId: number;
     /** The pane shown full size, or `null`. */
     zoomedPaneId: number | null;
+    /** Panes kept as a grid of equal cells: re-arranged when one is added or closed. */
+    grid: boolean;
 };
 
 /** What a new pane runs; every field optional (Hermit's default shell). */
 export type PaneLaunch = Partial<
     Pick<
         TerminalPane,
-        'shellId' | 'profile' | 'install' | 'startCwd' | 'folderRules' | 'input' | 'title'
+        | 'shellId'
+        | 'profile'
+        | 'install'
+        | 'startCwd'
+        | 'folderRules'
+        | 'input'
+        | 'title'
+        | 'name'
+        | 'attachSession'
+        | 'shellName'
     >
 >;
 
@@ -72,8 +90,10 @@ const createPane = (tabId: number, launch: PaneLaunch): TerminalPane => ({
     sessionId: null,
     shellId: launch.shellId ?? null,
     profile: launch.profile ?? null,
-    shellName: '',
+    shellName: launch.shellName ?? '',
     title: launch.title ?? '',
+    name: launch.name ?? '',
+    attachSession: launch.attachSession ?? null,
     cwd: '',
     cols: 0,
     rows: 0,
@@ -86,7 +106,10 @@ const createPane = (tabId: number, launch: PaneLaunch): TerminalPane => ({
 function createTab(launch: PaneLaunch): { tab: Tab; pane: TerminalPane } {
     const id = nextTabId++;
     const pane = createPane(id, launch);
-    return { tab: { id, layout: leaf(pane.id), focusedPaneId: pane.id, zoomedPaneId: null }, pane };
+    return {
+        tab: { id, layout: leaf(pane.id), focusedPaneId: pane.id, zoomedPaneId: null, grid: false },
+        pane,
+    };
 }
 
 const first = createTab({ folderRules: true });
@@ -103,6 +126,10 @@ export const useTabIds = () => useTabs(useShallow(state => state.tabs.map(tab =>
 export const getTab = (id: number) => useTabs.getState().tabs.find(tab => tab.id === id);
 export const getPane = (id: number) => useTabs.getState().panes[id];
 
+/** The pane showing session `sessionId`. */
+export const paneForSession = (sessionId: SessionId) =>
+    Object.values(useTabs.getState().panes).find(pane => pane.sessionId === sessionId);
+
 /** The focused pane of tab `tabId`. */
 export const useFocusedPane = (tabId: number) =>
     useTabs(state => {
@@ -117,13 +144,14 @@ export function activePane(): TerminalPane | undefined {
     return tab ? panes[tab.focusedPaneId] : undefined;
 }
 
-/** Opens a tab with one pane running `launch`. Returns the tab id. */
-export function openTab(launch: PaneLaunch = {}): number {
+/** Opens a tab with one pane running `launch`, the active one unless `activate` is false.
+ * Returns the tab id. */
+export function openTab(launch: PaneLaunch = {}, activate = true): number {
     const { tab, pane } = createTab(launch);
     useTabs.setState(state => ({
         tabs: [...state.tabs, tab],
         panes: { ...state.panes, [pane.id]: pane },
-        activeId: tab.id,
+        activeId: activate ? tab.id : state.activeId,
     }));
     return tab.id;
 }
@@ -157,7 +185,7 @@ export function openLayoutTabs(layout: Layout, replace: boolean) {
         const tree = buildTree(saved.tree, id, panes);
         const ids = paneIds(tree);
         const focusedPaneId = ids[saved.focused] ?? ids[0] ?? 0;
-        return { id, layout: tree, focusedPaneId, zoomedPaneId: null };
+        return { id, layout: tree, focusedPaneId, zoomedPaneId: null, grid: false };
     });
     const active = tabs[layout.active] ?? tabs[0];
     if (!active) return;
@@ -192,8 +220,14 @@ function updateTabLayout(id: number, patch: Partial<Omit<Tab, 'id'>>) {
     }));
 }
 
-/** Splits `paneId` and focuses the new pane. Returns the new pane's id. */
-export function splitPane(paneId: number, direction: SplitDirection, launch: PaneLaunch): number {
+/** Splits `paneId` and (unless `focus` is false) focuses the new pane. Returns the new pane's
+ * id. */
+export function splitPane(
+    paneId: number,
+    direction: SplitDirection,
+    launch: PaneLaunch,
+    focus = true,
+): number {
     const source = getPane(paneId);
     const tab = source && getTab(source.tabId);
     if (!tab) return paneId;
@@ -205,8 +239,9 @@ export function splitPane(paneId: number, direction: SplitDirection, launch: Pan
                 ? {
                       ...t,
                       layout: splitTree(t.layout, paneId, pane.id, direction),
-                      focusedPaneId: pane.id,
+                      focusedPaneId: focus ? pane.id : t.focusedPaneId,
                       zoomedPaneId: null,
+                      grid: false,
                   }
                 : t,
         ),
@@ -220,7 +255,8 @@ export function removePane(paneId: number): number | null {
     const pane = getPane(paneId);
     const tab = pane && getTab(pane.tabId);
     if (!tab) return null;
-    const layout = removeFromTree(tab.layout, paneId);
+    const rest = removeFromTree(tab.layout, paneId);
+    const layout = rest && tab.grid ? asGrid(paneIds(rest)) : rest;
     if (!layout) {
         removeTab(tab.id);
         return null;
@@ -237,6 +273,49 @@ export function removePane(paneId: number): number | null {
         };
     });
     return focused;
+}
+
+/** Width / height of the area tabs are drawn in, near enough for picking a grid's shape. */
+const areaAspect = () => window.innerWidth / Math.max(1, window.innerHeight);
+
+const asGrid = (ids: number[], columns?: number) =>
+    gridTree(ids, columns ?? gridColumns(ids.length, areaAspect()));
+
+/** Arranges tab `tabId`'s panes as a grid of equal cells (`columns` wide, else the shape that
+ * suits the window) and keeps it one as panes come and go. */
+export function arrangeGrid(tabId: number, columns?: number) {
+    const tab = getTab(tabId);
+    if (tab) {
+        updateTabLayout(tabId, {
+            layout: asGrid(paneIds(tab.layout), columns),
+            zoomedPaneId: null,
+            grid: true,
+        });
+    }
+}
+
+/** Adds a pane running `launch` to tab `tabId` and arranges the tab as a grid, focusing the new
+ * pane unless `focus` is false. Returns the new pane's id. */
+export function addToGrid(tabId: number, launch: PaneLaunch, focus = true): number | null {
+    const tab = getTab(tabId);
+    if (!tab) return null;
+    const pane = createPane(tabId, launch);
+    const layout = asGrid([...paneIds(tab.layout), pane.id]);
+    useTabs.setState(state => ({
+        panes: { ...state.panes, [pane.id]: pane },
+        tabs: state.tabs.map(t =>
+            t.id === tabId
+                ? {
+                      ...t,
+                      layout,
+                      focusedPaneId: focus ? pane.id : t.focusedPaneId,
+                      zoomedPaneId: null,
+                      grid: true,
+                  }
+                : t,
+        ),
+    }));
+    return pane.id;
 }
 
 /** Marks `paneId` as its tab's focused pane; skipped when it already is. */

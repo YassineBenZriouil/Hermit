@@ -1,8 +1,8 @@
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::commands::pty::Spawned;
-use crate::pty::{PtyError, PtyManager};
+use crate::launch::Spawned;
+use crate::pty::{PtyError, PtyManager, SpawnRequest};
 use crate::shells::install::{self, InstallPlan};
 use crate::shells::{DetectedShell, ShellsState, UPDATED_EVENT, detect};
 
@@ -59,16 +59,15 @@ pub async fn shells_install(
     }
     log::info!("installing {shell_id}: {}", plan.argv.join(" "));
     let (program, args) = plan.argv.split_first().expect("a plan has a program");
-    let id = ptys.spawn(
-        app,
-        program.into(),
-        Some(args.to_vec()),
-        &[],
-        None,
+    let request = SpawnRequest {
+        program: program.into(),
+        args: Some(args.to_vec()),
+        env: Vec::new(),
+        cwd: None,
         cols,
         rows,
-        output,
-    )?;
+    };
+    let id = ptys.spawn(app, request, Some(output))?;
     Ok(Spawned {
         id,
         shell: program.into(),

@@ -85,7 +85,7 @@ function TabItem({ id, index }: TabItemProps) {
 
     if (!tab) return null;
     const shell = tab.shellName || 'shell';
-    const label = tab.title || folderName(tab.cwd);
+    const label = tab.name || tab.title || folderName(tab.cwd);
 
     const onDragStart = (event: DragEvent) => {
         event.dataTransfer.setData(DRAG_TYPE, String(id));

@@ -17,8 +17,8 @@ How Hermit is structured and how the parts talk to each other. Stack: `TECH_STAC
 │  Commands (Rust, src-tauri/src/commands/)                                     │
 ├──────────────────────┬────────────────────────┬──────────────────────────────┤
 │  pty: sessions        │  shells: detect,        │  config: settings, themes,   │
-│  (spawn, write,       │  manifest, install      │  file watching               │
-│  resize, kill)        │                         │                              │
+│  (spawn, attach,      │  manifest, install      │  file watching               │
+│  write, read, wait)   │                         │  control: local API (§9)     │
 ├──────────────────────┴────────────────────────┴──────────────────────────────┤
 │  platform: per-OS code behind one trait (macos.rs / windows.rs / linux.rs)    │
 ├──────────────────────────────────────────────────────────────────────────────┤
@@ -50,7 +50,10 @@ hermit/
 │   ├── src/
 │   │   ├── main.rs / lib.rs      # builder, state, command registration
 │   │   ├── commands/             # thin: validate input, call a module, map errors
-│   │   ├── pty/                  # PtyManager, Session
+│   │   ├── pty/                  # PtyManager, Session, history (output ring)
+│   │   ├── launch.rs             # what a new terminal runs (profile, shell, folder rule)
+│   │   ├── control/              # control API: api, server (socket), client, audit
+│   │   ├── cli.rs                # `hermit ctl`
 │   │   ├── shells/               # detect.rs, manifest.rs, install.rs
 │   │   ├── config/               # settings.rs, theme.rs, watch.rs
 │   │   └── platform/             # mod.rs (trait) + macos.rs, windows.rs, linux.rs, unix.rs (shared)
@@ -90,6 +93,12 @@ xterm.write(bytes) ◄─ Channel.onmessage ◄─ reader thread (batches ≤ 8 
   fit addon runs, at most once per animation frame), **`pty_kill(id)`**, **`pty_ack(id, bytes)`**.
 - **Exit:** a wait thread gets the exit code, waits up to 500 ms for the last output, drops the
   session, then emits `pty-exit { id, code }`. The pane shows the exit state (`DESIGN.md` §8).
+- **Sessions without a pane:** `spawn` takes an optional `Channel`. Every batch also goes into
+  the session's history (1 MB ring, `pty/history.rs`) with a running byte offset.
+  **`pty_attach({ id, cols, rows, output })`** replays the history to a pane, then streams; the
+  history and the attached channel change under one lock, so no byte is lost or doubled. Flow
+  control applies only while a pane is attached. An exited session's info, exit code and history
+  stay readable (the last 32).
 - **State:** `PtyManager` is `Mutex<HashMap<SessionId, Arc<Session>>>` in Tauri state, with a
   lock per session for the writer, master and killer so one blocked write doesn't stall other
   sessions. App exit kills every child (no orphan shells). Persistent sessions come later (§7).
@@ -283,3 +292,53 @@ before 1.0. The `PtyManager` interface stays the same so the UI doesn't change.
   Hermit after one. `tauri-plugin-log` writes `hermit.log` in the app log folder (info and up,
   1 MB per file, 3 old files kept). `diagnostics()` returns versions, the OS, detected shells and
   the last 200 log lines, never environment variables or command history.
+
+---
+
+## 9. Control API (phase 11)
+
+One set of terminal operations in Rust (`control/api.rs`), used by programs through a local
+socket and, from phase 12, by `hermit mcp`. The MCP adapter only translates; it never manages
+terminals itself.
+
+```
+agent / script ─► hermit ctl | hermit mcp ─► local socket ─► control::server ─► control::api
+                                                                                 │
+                         PtyManager (sessions, history, wait) ◄──────────────────┤
+                         webview (tabs, panes) ◄── control-request / control_respond
+```
+
+- **Endpoint:** `<config dir>/hermit/control/hermit.sock` (`0600`, folder `0700`) on macOS and
+  Linux; named pipe `hermit-control-<user>` on Windows. A leftover socket file is replaced; a live
+  one (another Hermit) leaves the API off, logged. Removed on exit with the token. The config
+  watcher skips `control/`.
+- **Protocol:** newline-delimited JSON-RPC 2.0. The first call is `hermit.auth { token, client,
+  sessionId }`; the token is 32 random bytes in `control/token` (`0600`), new every launch.
+  Errors carry `data.kind`: `unknown_method`, `invalid_params`, `no_session`, `exited`,
+  `invalid_path`, `spawn_failed`, `io`, `ui`, `unauthorized`. Lines over 4 MB close the
+  connection; 64 connections at most, one thread each (a `wait` blocks only its own).
+- **Methods:** `hermit.info`; `terminal.list` (sessions with the pane showing each);
+  `terminal.create { shell | profile | program + args, cwd, env, command, name, placement: tab |
+  right | down | grid, target, focus }` → `{ id, pane, warning }`; `terminal.write { id, text, enter }` →
+  `{ since }`; `terminal.interrupt`; `terminal.read { id, since, maxBytes, raw }` → `{ from, to,
+  text, dropped, state }`; `terminal.wait { id, until: exit | output | quiet | match, since,
+  pattern, quietMs, timeoutMs }`; `terminal.status`; `terminal.close`; `terminal.focus`;
+  `terminal.rename { id, name }`; `terminal.arrange { id, columns }`; `window.fullscreen { on? }` (default true).
+- **Grids:** `placement: grid` adds the terminal to a tab and arranges that tab as equal cells
+  (`gridTree` in `lib/splitTree.ts`: rows of evenly split panes, a short last row's cells sharing
+  its width); the tab stays a grid (`Tab.grid`) as panes are added or closed, until the user
+  splits it by hand. Columns come from the window's shape (`gridColumns`: cells near 1.6 wide per
+  1 tall, few gaps), 10 per side at most. Without `target`, a new terminal goes next to the
+  caller's own pane (its `sessionId` from `hermit.auth`), so an orchestrator stays in its grid.
+- **Sessions vs panes:** Rust owns sessions; the webview owns where they show. Layout calls go to
+  the window as `control-request { id, op }`, answered by `control_respond` within 5 s; the window
+  reports its tabs and panes with `control_sync` after each change (100 ms debounce). A session
+  whose pane couldn't open keeps running and the reply carries a `warning`.
+- **Programs:** `program` is an absolute path or a name looked up on the user's login-shell `PATH`
+  (read once, 3 s at most), since a Dock-opened app gets a short one. `env` names must be valid
+  and can't start with `HERMIT_`. `command` is typed into the shell after it starts.
+- **Environment:** every terminal gets `HERMIT_CONTROL` (the endpoint) and `HERMIT_SESSION_ID`.
+- **Audit:** `control/audit.log`, JSON lines (time, connection, client, caller session, method,
+  session, outcome, duration), 1 MB then `audit.log.1`; never terminal text or env values.
+- **Not yet:** per-client permissions and approvals (phase 15). Any client with the token can do
+  everything.

@@ -24,7 +24,7 @@ Always prioritise: clean, simple, reliable, scalable, maintainable.
     `docs/ARCHITECTURE.md`.
 -   **Design**: `docs/DESIGN.md`. Theme decisions (colors, fonts, radius, shadow, motion) need the
     owner's approval before any change.
--   **Status / still to do**: `docs/PHASES.md` (10 phases). Phases 1 to 5 (foundations, PTY
+-   **Status / still to do**: `docs/PHASES.md` (15 phases). Phases 1 to 5 (foundations, PTY
     spike, Windows and Linux, tabs and terminal polish, themes and settings) implemented
     2026-10-26 and checked by the owner on macOS; on Windows they pass lint, typecheck, format,
     clippy and `tauri build` but haven't been run yet. Phase 6 (shell detection and picker)
@@ -32,6 +32,10 @@ Always prioritise: clean, simple, reliable, scalable, maintainable.
     snippets, keybindings and layouts) and phase 10's code tasks (crash hook, log, diagnostics,
     updater, release workflow) implemented 2026-10-27, all waiting for the owner's checks; the
     rest of phase 10 (measuring, test matrix, screen reader passes, decisions) is the owner's.
+    Phases 11 to 15 (agent orchestration: control API, MCP adapter, agent providers, agent grid,
+    permissions and recovery) were added 2026-11-24 at the owner's request, started before
+    phase 10's checks by the owner's choice; phase 11 (control API core) implemented 2026-11-24,
+    waiting for the owner's checks.
     The update public key in `tauri.conf.json` is a placeholder until the owner generates one. Version 1.0.0 (kept the same in
     `package.json`, `src-tauri/Cargo.toml` and `tauri.conf.json`). The owner's logo is in
     `docs/brand/` (app icon and lockups); `src-tauri/icons/` is generated from
@@ -49,6 +53,7 @@ npm run app:build / app:run / app       # release build / open the built app / b
 npm run lint && npm run typecheck         # ESLint (strict TS + react-hooks) and tsc --noEmit
 npm run format                            # Prettier; npm run format:check is what CI runs
 cd src-tauri && cargo fmt && cargo clippy --all-targets -- -D warnings
+hermit ctl <method> ['{json params}']     # control API against the running app (cli.rs; no args → usage)
 # Owner only: npm test (vitest, one file: npx vitest run <path> -t "<name>"),
 #             cargo test --manifest-path src-tauri/Cargo.toml <name>
 ```
@@ -70,6 +75,13 @@ LF restored or Prettier fails on every file. If `vite build` or `tauri` can't fi
     `resources/shells.json`), config and themes (`config/`),
     and per-OS code behind one trait (`platform/`, the only place `cfg(target_os)` may appear).
     `commands/` stays thin: validate input, call a module, map the error.
+-   **Control API** (`control/`, `ARCHITECTURE.md` §9) is the one implementation of terminal
+    operations for programs; `hermit ctl` and the MCP adapter (phase 12) only translate to it.
+    `main.rs` hands `hermit ctl …` to `cli.rs` (a client of `control/server.rs`) before the
+    app starts; any other arguments open the app.
+    Rust owns sessions and their output history (`pty/`); the webview owns tabs and panes and
+    applies layout requests (`features/control/useControlBridge.ts`). What a new terminal runs is
+    resolved in one place, `launch.rs`, for panes and the API alike.
 -   **Every `invoke` lives in `src/lib/ipc.ts`.** ESLint (`eslint.config.js`) blocks
     `@tauri-apps/api/core` anywhere else. PTY output goes Rust → webview as raw bytes over a
     Tauri `Channel`, batched (`docs/ARCHITECTURE.md` §3), never as JSON strings or per-chunk events.

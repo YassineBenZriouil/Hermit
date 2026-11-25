@@ -208,14 +208,19 @@ impl ConfigState {
 /// of changes. Edits from the Settings screen come back this way too, which is harmless.
 pub fn watch(app: AppHandle) -> notify::Result<()> {
     let (changed_tx, changed_rx) = mpsc::channel();
+    let control_dir = app
+        .state::<ConfigState>()
+        .dir
+        .join(crate::control::CONTROL_FOLDER);
     let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-        // the shells cache lives here too, and writing it isn't a settings change
+        // the shells cache and the control socket, token and audit log live here too, and
+        // writing them isn't a settings change
         let settings_changed = |event: &notify::Event| {
             !matches!(event.kind, EventKind::Access(_))
-                && !event
-                    .paths
-                    .iter()
-                    .all(|path| path.file_name() == Some(shells::CACHE_FILE.as_ref()))
+                && !event.paths.iter().all(|path| {
+                    path.file_name() == Some(shells::CACHE_FILE.as_ref())
+                        || path.starts_with(&control_dir)
+                })
         };
         if event.is_ok_and(|event| settings_changed(&event)) {
             let _ = changed_tx.send(());

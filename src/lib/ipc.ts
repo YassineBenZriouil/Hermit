@@ -81,6 +81,74 @@ export function ptyForegroundProcess(id: SessionId): Promise<string | null> {
     return invoke('pty_foreground_process', { id });
 }
 
+type AttachOptions = {
+    cols: number;
+    rows: number;
+    onOutput: (bytes: Uint8Array) => void;
+};
+
+/** Shows session `id` (started by the control API) in a terminal: its output so far, then the
+ * rest. The session takes the terminal's size. */
+export function ptyAttach(id: SessionId, { cols, rows, onOutput }: AttachOptions): Promise<void> {
+    const output = new Channel<ArrayBuffer>(buffer => onOutput(new Uint8Array(buffer)));
+    return invoke('pty_attach', { id, cols, rows, output });
+}
+
+/** Where the control API puts a new terminal. */
+type Placement = 'tab' | 'right' | 'down' | 'grid';
+
+/** A layout change the control API asks the window for (ARCHITECTURE.md §9). */
+export type ControlRequest = { id: number } & (
+    | {
+          op: 'open';
+          sessionId: SessionId;
+          shellName: string;
+          placement: Placement;
+          /** The session whose pane to split (or whose tab to add to, for a grid). */
+          target: SessionId | null;
+          /** The calling program's own session, used when there's no `target`. */
+          caller: SessionId | null;
+          title: string | null;
+          focus: boolean;
+      }
+    | { op: 'arrange'; sessionId: SessionId | null; columns: number | null }
+    | { op: 'close'; sessionId: SessionId }
+    | { op: 'focus'; sessionId: SessionId }
+    | { op: 'rename'; sessionId: SessionId; name: string }
+);
+
+export function onControlRequest(handler: (request: ControlRequest) => void): Promise<UnlistenFn> {
+    return listen<ControlRequest>('control-request', event => handler(event.payload));
+}
+
+/** Answers control request `id`: what it did, or why it couldn't. */
+export function controlRespond(
+    id: number,
+    answer: { result: unknown } | { error: string },
+): Promise<void> {
+    return invoke('control_respond', { id, ...answer });
+}
+
+/** The tabs and panes as the control API reports them. */
+export type WorkspaceView = {
+    activeTab: number | null;
+    tabs: {
+        id: number;
+        focusedPane: number;
+        panes: {
+            id: number;
+            sessionId: SessionId | null;
+            title: string;
+            name: string;
+            cwd: string;
+        }[];
+    }[];
+};
+
+export function controlSync(workspace: WorkspaceView): Promise<void> {
+    return invoke('control_sync', { workspace });
+}
+
 export type DetectedShell = {
     /** The manifest id (`zsh`), `id:path` for a second copy, or `wsl:<distro>`. */
     id: string;

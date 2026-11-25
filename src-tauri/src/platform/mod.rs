@@ -82,6 +82,16 @@ pub trait Platform {
 
     /// The OS name and version for diagnostics ("macOS 15.1", "Ubuntu 24.04 LTS").
     fn os_version(&self) -> String;
+
+    /// The OS's per-user config folder, the one Tauri's `config_dir` gives, found without a
+    /// running app so `hermit ctl` / `hermit mcp` reach the same control folder.
+    fn config_dir(&self) -> PathBuf;
+
+    /// `PATH` from the user's login shell, when the app's own may be shorter (macOS apps
+    /// opened from the Dock get the system's minimal one).
+    fn login_path(&self) -> Option<std::ffi::OsString> {
+        None
+    }
 }
 
 /// Starts `command` and reaps it in the background so no zombie is left behind.
@@ -89,6 +99,43 @@ fn spawn_detached(mut command: Command) -> io::Result<()> {
     let mut child = command.spawn()?;
     thread::spawn(move || child.wait());
     Ok(())
+}
+
+/// The control API's endpoint in `dir`: a socket file on macOS and Linux, a named pipe per user
+/// on Windows (ARCHITECTURE.md §9).
+pub fn control_endpoint(dir: &Path) -> String {
+    #[cfg(unix)]
+    return unix::control_endpoint(dir);
+    #[cfg(windows)]
+    return windows::control_endpoint(dir);
+}
+
+/// Listens on `endpoint`, reachable by this user only where the OS allows it. A leftover socket
+/// file from a crashed run is replaced; a live one (another Hermit) is an `AddrInUse` error.
+pub fn control_listen(endpoint: &str) -> io::Result<interprocess::local_socket::Listener> {
+    #[cfg(unix)]
+    return unix::control_listen(endpoint);
+    #[cfg(windows)]
+    return windows::control_listen(endpoint);
+}
+
+pub fn control_connect(endpoint: &str) -> io::Result<interprocess::local_socket::Stream> {
+    #[cfg(unix)]
+    return unix::control_connect(endpoint);
+    #[cfg(windows)]
+    return windows::control_connect(endpoint);
+}
+
+/// Makes a folder (`dir`) or file readable by its owner only; Windows relies on the per-user
+/// profile folder's permissions instead.
+pub fn restrict_to_owner(path: &Path, dir: bool) -> io::Result<()> {
+    #[cfg(unix)]
+    return unix::restrict_to_owner(path, dir);
+    #[cfg(windows)]
+    {
+        let _ = (path, dir);
+        Ok(())
+    }
 }
 
 pub fn home_dir() -> PathBuf {

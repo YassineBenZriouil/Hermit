@@ -98,6 +98,8 @@ export const ACTIONS = [
         mac: { code: 'Enter', meta: true, shift: true },
         other: { code: 'Enter', ctrl: true, shift: true },
     },
+    // no default shortcut: rare, and agents arrange their grids through the control API
+    { id: 'arrangeGrid', title: 'Arrange panes in a grid' },
     {
         id: 'nextTab',
         title: 'Next tab',

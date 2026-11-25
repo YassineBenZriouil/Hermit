@@ -12,6 +12,7 @@ import { detectShells, openShellPicker, openShellsPanel } from '@/stores/shells'
 import {
     activateTab,
     activePane,
+    arrangeGrid,
     cycleTab,
     focusPane,
     getPane,
@@ -80,6 +81,23 @@ export async function requestClosePane(paneId: number) {
     const next = removePane(paneId);
     if (next !== null) focusTerminal(next);
     else afterTabClosed();
+}
+
+/** Closes a pane without asking, for the control API. Unlike the user closing the last pane,
+ * the window stays: an agent ending its terminals shouldn't quit Hermit. */
+export function closePaneNow(paneId: number) {
+    const next = removePane(paneId);
+    if (next !== null) return;
+    if (useTabs.getState().tabs.length === 0) openTab();
+}
+
+/** Shows pane `paneId`: activates its tab, makes it the focused pane and focuses its terminal. */
+export function showPane(paneId: number) {
+    const pane = getPane(paneId);
+    if (!pane) return;
+    activateTab(pane.tabId);
+    focusPane(paneId);
+    focusTerminal(paneId);
 }
 
 /** Closes a tab with all its panes, asking first when any of them runs a program. */
@@ -181,6 +199,10 @@ export function runCommand(command: CommandId) {
             return;
         case 'zoomPane':
             toggleZoom(activeId());
+            focusTab(activeId());
+            return;
+        case 'arrangeGrid':
+            arrangeGrid(activeId());
             focusTab(activeId());
             return;
         case 'nextTab':

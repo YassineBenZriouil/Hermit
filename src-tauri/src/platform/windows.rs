@@ -92,6 +92,13 @@ impl Platform for Windows {
         command.creation_flags(CREATE_NO_WINDOW);
     }
 
+    /// `%APPDATA%` (Roaming), as Tauri's `config_dir`.
+    fn config_dir(&self) -> PathBuf {
+        env::var_os("APPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| super::home_dir().join("AppData").join("Roaming"))
+    }
+
     /// `ver` prints "Microsoft Windows [Version 10.0.22631.4317]".
     fn os_version(&self) -> String {
         let mut ver = Command::new("cmd.exe");
@@ -113,4 +120,23 @@ fn on_path(exe: &str) -> Option<PathBuf> {
 
 fn under_env(var: &str, relative: &str) -> Option<PathBuf> {
     Some(PathBuf::from(env::var_os(var)?).join(relative)).filter(|path| path.is_file())
+}
+
+/// Pipes live in one machine-wide namespace, so the name carries the user.
+pub fn control_endpoint(_dir: &Path) -> String {
+    let user = env::var("USERNAME").unwrap_or_default();
+    let user: String = user.chars().filter(char::is_ascii_alphanumeric).collect();
+    format!("hermit-control-{user}")
+}
+
+pub fn control_listen(endpoint: &str) -> io::Result<interprocess::local_socket::Listener> {
+    use interprocess::local_socket::{GenericNamespaced, ListenerOptions, ToNsName};
+    ListenerOptions::new()
+        .name(endpoint.to_ns_name::<GenericNamespaced>()?)
+        .create_sync()
+}
+
+pub fn control_connect(endpoint: &str) -> io::Result<interprocess::local_socket::Stream> {
+    use interprocess::local_socket::{GenericNamespaced, Stream, ToNsName, prelude::*};
+    Stream::connect(endpoint.to_ns_name::<GenericNamespaced>()?)
 }

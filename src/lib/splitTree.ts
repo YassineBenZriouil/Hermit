@@ -127,3 +127,51 @@ export function neighbour(node: SplitNode, paneId: number, direction: FocusDirec
     }
     return best?.paneId ?? null;
 }
+
+/** Most cells on one side of a grid: a split's ratio can't go under `MIN_RATIO` (1 / 10). */
+const MAX_GRID_SIDE = 10;
+/** Width / height of a comfortable terminal cell; grids aim for it. */
+const CELL_ASPECT = 1.6;
+/** How much an empty slot in the last row costs against a cell's shape. */
+const EMPTY_SLOT_COST = 0.35;
+
+/** Columns for `count` equal cells in an area `aspect` (width / height) wide: the shape closest
+ * to a comfortable terminal with the fewest gaps in the last row. */
+export function gridColumns(count: number, aspect: number): number {
+    let best = { columns: 1, score: Infinity };
+    for (let columns = 1; columns <= Math.min(count, MAX_GRID_SIDE); columns++) {
+        const rows = Math.ceil(count / columns);
+        if (rows > MAX_GRID_SIDE) continue;
+        const cell = (aspect * rows) / columns;
+        const score =
+            Math.abs(Math.log(cell / CELL_ASPECT)) + EMPTY_SLOT_COST * (rows * columns - count);
+        // ties go to more columns: windows are wider than tall
+        if (score <= best.score) best = { columns, score };
+    }
+    return best.columns;
+}
+
+/** `nodes` side by side (`row`) or stacked (`column`), each the same size. */
+function evenly(nodes: SplitNode[], direction: SplitDirection): SplitNode {
+    const [first, ...rest] = nodes;
+    if (!first) throw new Error('a grid needs at least one pane');
+    if (rest.length === 0) return first;
+    return {
+        kind: 'split',
+        direction,
+        ratio: 1 / nodes.length,
+        a: first,
+        b: evenly(rest, direction),
+    };
+}
+
+/** Panes `ids` in reading order as rows of `columns` equal cells; a short last row's cells
+ * share its width. */
+export function gridTree(ids: number[], columns: number): SplitNode {
+    const width = Math.max(1, Math.min(columns, MAX_GRID_SIDE, ids.length));
+    const rows: SplitNode[] = [];
+    for (let start = 0; start < ids.length; start += width) {
+        rows.push(evenly(ids.slice(start, start + width).map(leaf), 'row'));
+    }
+    return evenly(rows, 'column');
+}

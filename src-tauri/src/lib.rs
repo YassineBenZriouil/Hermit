@@ -1,7 +1,10 @@
 // Layers from ARCHITECTURE.md §1; each module fills in during its phase (PHASES.md).
+pub mod cli;
 mod commands;
 mod config;
+mod control;
 mod diagnostics;
+mod launch;
 mod platform;
 mod pty;
 mod shells;
@@ -32,6 +35,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(pty::PtyManager::default())
+        .manage(control::ControlState::default())
         .setup(|app| {
             diagnostics::install_panic_hook(app.handle().clone());
             log::info!("Hermit {} starting", app.package_info().version);
@@ -39,10 +43,18 @@ pub fn run() {
             app.manage(config::ConfigState::open(dir.clone())?);
             app.manage(shells::ShellsState::open(&dir));
             config::watch(app.handle().clone())?;
+            // the app works without the control API, so a socket that can't open is logged only
+            match control::start(app.handle().clone(), &control::dir()) {
+                Ok(endpoint) => app
+                    .state::<pty::PtyManager>()
+                    .set_base_env(vec![("HERMIT_CONTROL".into(), endpoint)]),
+                Err(e) => log::warn!("control API not started: {e}"),
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::pty::pty_spawn,
+            commands::pty::pty_attach,
             commands::pty::pty_write,
             commands::pty::pty_resize,
             commands::pty::pty_kill,
@@ -63,12 +75,16 @@ pub fn run() {
             commands::layouts::layout_load,
             commands::config::config_open,
             commands::config::monospace_fonts,
+            commands::control::control_respond,
+            commands::control::control_sync,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Hermit")
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 app.state::<pty::PtyManager>().kill_all();
+                let endpoint = app.state::<control::ControlState>().endpoint();
+                control::stop(&control::dir(), endpoint.as_deref());
             }
         });
 }

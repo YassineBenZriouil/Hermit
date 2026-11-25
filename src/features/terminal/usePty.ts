@@ -3,12 +3,14 @@ import { useEffect, useState } from 'react';
 import {
     onPtyExit,
     ptyAck,
+    ptyAttach,
     ptyKill,
     ptyResize,
     ptySpawn,
     ptyWrite,
     shellsInstall,
     type SessionId,
+    type Spawned,
 } from '@/lib/ipc';
 import { getPane, getTab, updatePane, useTabs } from '@/stores/tabs';
 
@@ -22,6 +24,22 @@ export type PtyStatus =
 
 // writes after the shell exits are expected (keys typed before the exit notice shows)
 const ignoreGone = () => {};
+
+/** Attaches run one after another, so when an effect re-runs (StrictMode) the last attach wins. */
+let attaching: Promise<unknown> = Promise.resolve();
+
+function attach(id: SessionId, shellName: string, output: Parameters<typeof ptyAttach>[1]) {
+    const attached = attaching.then(() => ptyAttach(id, output));
+    attaching = attached.catch(() => {});
+    return attached.then((): Spawned => ({
+        id,
+        shell: '',
+        shellId: null,
+        shellName,
+        fallbackFrom: null,
+        profile: null,
+    }));
+}
 
 /** Runs a shell (or the pane's profile or install plan) in a PTY wired to `term` and reports it
  * on pane `paneId`. `restart` starts it again in the same terminal. */
@@ -73,19 +91,26 @@ export function usePty(term: Terminal | null, paneId: number) {
             cwd: pane?.startCwd ?? undefined,
         };
 
+        const attachTo = pane?.attachSession ?? null;
+        const start = () => {
+            if (attachTo !== null) return attach(attachTo, pane?.shellName ?? '', output);
+            if (pane?.install) return shellsInstall({ plan: pane.install, ...output });
+            return ptySpawn(launch);
+        };
+
         // listen first so an instant exit isn't missed, then spawn
         void unlistenExit
-            .then(() =>
-                pane?.install ? shellsInstall({ plan: pane.install, ...output }) : ptySpawn(launch),
-            )
+            .then(start)
             .then(spawned => {
                 if (cancelled) {
-                    void ptyKill(spawned.id).catch(ignoreGone);
+                    // an attached session isn't this run's to end: the next run attaches again
+                    if (attachTo === null) void ptyKill(spawned.id).catch(ignoreGone);
                     return;
                 }
                 id = spawned.id;
                 shell = spawned.shellName;
                 updatePane(paneId, {
+                    attachSession: null,
                     sessionId: id,
                     shellName: shell,
                     shellId: spawned.shellId ?? getPane(paneId)?.shellId ?? null,

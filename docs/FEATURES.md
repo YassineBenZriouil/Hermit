@@ -133,4 +133,25 @@ touching another terminal.
 - Changing the system default / login shell.
 - Reimplementing package management.
 - Bundling a fallback shell (the OS shell is the fallback; revisit after phase 7).
-- SSH client, AI command suggestions, cloud sync.
+- SSH client, AI command suggestions, cloud sync. (Hermit runs AI agents in terminals and lets
+  them drive it through the control API, `ARCHITECTURE.md` §9; it doesn't write commands itself.)
+
+## 10. Control API (phase 11, agents from phase 12)
+
+- Programs drive Hermit through a local socket only this user can reach (a named pipe per user
+  on Windows), never a network port: create terminals in a new tab or beside / below a pane, type
+  into them, read their output as plain text, wait for output, quiet or a pattern, check whether
+  they're running and their exit code, focus, rename and close them.
+- Every terminal gets `HERMIT_CONTROL` (the socket) and `HERMIT_SESSION_ID`, so a program inside
+  one can find Hermit. The token is in `control/token` next to the socket, private to the user,
+  new every launch, never in the environment.
+- `hermit ctl <method> [json]` calls it from a terminal (`hermit ctl list`).
+- `"placement": "grid"` puts a terminal in the caller's own tab and keeps that tab a grid of
+  equal cells (2×2, 3×2, 3×3… picked from the window's shape, or `columns`), re-arranged as
+  terminals are added or closed; dividers still drag. "Arrange panes in a grid" in the palette
+  does the same for any tab; splitting by hand ends the grid.
+- Terminals the API opens don't take focus unless asked. Closing the last one through the API
+  opens a fresh tab instead of quitting.
+- Each call is written to `control/audit.log` (method, session, caller, outcome), never what was
+  typed or read.
+- Until phase 15, any program that can read the token can do everything here.

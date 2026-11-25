@@ -3,6 +3,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { StatusBar } from '@/components/StatusBar';
 import { TabBar } from '@/components/TabBar';
 import { Toasts } from '@/components/Toasts';
+import { useControlBridge } from '@/features/control/useControlBridge';
 import { SettingsDialog } from '@/features/settings/SettingsDialog';
 import { useAppearance } from '@/features/settings/useAppearance';
 import { LayoutDialog } from '@/features/layouts/LayoutDialog';
@@ -18,6 +19,7 @@ export default function App() {
     useShortcuts();
     useAppearance();
     useLayoutAutosave();
+    useControlBridge();
     const ids = useTabIds();
 
     return (

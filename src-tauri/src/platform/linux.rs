@@ -52,6 +52,18 @@ impl Platform for Linux {
         unix::listed_shells()
     }
 
+    fn login_path(&self) -> Option<std::ffi::OsString> {
+        unix::login_path(&self.default_shell())
+    }
+
+    /// `$XDG_CONFIG_HOME` when absolute, else `~/.config`, as Tauri's `config_dir`.
+    fn config_dir(&self) -> PathBuf {
+        std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .filter(|dir| dir.is_absolute())
+            .unwrap_or_else(|| super::home_dir().join(".config"))
+    }
+
     /// `PRETTY_NAME` from `/etc/os-release`.
     fn os_version(&self) -> String {
         std::fs::read_to_string("/etc/os-release")
