@@ -40,6 +40,9 @@ Always prioritise: clean, simple, reliable, scalable, maintainable.
     `package.json`, `src-tauri/Cargo.toml` and `tauri.conf.json`). The owner's logo is in
     `docs/brand/` (app icon and lockups); `src-tauri/icons/` is generated from
     `docs/brand/app-icon.png` with `npx tauri icon`.
+-   **README media** (screenshots and GIFs) is in `docs/media/`: the real webview in headless
+    Chromium with a mock of `window.__TAURI_INTERNALS__` and scripted shells; the capture scripts
+    live outside the repo.
 
 ---
 
