@@ -136,14 +136,14 @@ of them a keystroke away.
 
 ## Install
 
-Download the installer for your OS from the
+Download the installer for your OS. These links always point at the
 [latest release](https://github.com/YassineBenZriouil/Hermit/releases/latest).
 
-| OS                    | Download                     | Notes                                 |
-| --------------------- | ---------------------------- | ------------------------------------- |
-| macOS 14+             | `Hermit_x.y.z_universal.dmg` | One build for Apple silicon and Intel |
-| Windows 10 22H2+ / 11 | `.msi` or `-setup.exe`       | Needs Windows 10 1809+ for ConPTY     |
-| Linux                 | `.AppImage`, `.deb`, `.rpm`  | Built on Ubuntu 22.04                 |
+| OS                    | Download                                                                                                                                                                                                                                                                         | Notes                                 |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| macOS 14+             | [Hermit-mac-Universal.dmg](https://github.com/YassineBenZriouil/Hermit/releases/latest/download/Hermit-mac-Universal.dmg)                                                                                                                                                        | One build for Apple silicon and Intel |
+| Windows 10 22H2+ / 11 | [Hermit-Windows-Setup.exe](https://github.com/YassineBenZriouil/Hermit/releases/latest/download/Hermit-Windows-Setup.exe) or [Hermit-Windows.msi](https://github.com/YassineBenZriouil/Hermit/releases/latest/download/Hermit-Windows.msi)                                       | Needs Windows 10 1809+ for ConPTY     |
+| Linux                 | [Hermit-Linux.AppImage](https://github.com/YassineBenZriouil/Hermit/releases/latest/download/Hermit-Linux.AppImage), [.deb](https://github.com/YassineBenZriouil/Hermit/releases/latest/download/Hermit-Linux.deb), [.rpm](https://github.com/YassineBenZriouil/Hermit/releases/latest/download/Hermit-Linux.rpm) | Built on Ubuntu 22.04                 |
 
 Hermit's builds aren't signed by Apple or Microsoft, so each OS asks once before opening it.
 
@@ -169,9 +169,9 @@ If SmartScreen says "Windows protected your PC", click **More info**, then **Run
 <details>
 <summary><b>Linux packages</b></summary>
 
-- AppImage: `chmod +x Hermit_*.AppImage` and run it.
-- Debian, Ubuntu: `sudo apt install ./Hermit_*_amd64.deb`
-- Fedora, openSUSE: `sudo dnf install ./Hermit-*.x86_64.rpm` (or `sudo zypper install`)
+- AppImage: `chmod +x Hermit-Linux.AppImage` and run it.
+- Debian, Ubuntu: `sudo apt install ./Hermit-Linux.deb`
+- Fedora, openSUSE: `sudo dnf install ./Hermit-Linux.rpm` (or `sudo zypper install`)
 
 </details>
 
@@ -394,14 +394,17 @@ The pictures in this README are in [`docs/media/`](docs/media/).
 
 ## Releasing
 
-1. Once: run `npx tauri signer generate -w ~/.tauri/hermit.key`. Put the public key in
-   `src-tauri/tauri.conf.json` → `plugins.updater.pubkey`, and the private key and its password
-   in the repository's secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-   Losing the private key means installed copies can't take updates anymore: keep a backup.
+1. The update signing key exists: the private key is `~/.tauri/hermit.key` on the owner's Mac
+   (no password) and in the repository secret `TAURI_SIGNING_PRIVATE_KEY`; the public key is in
+   `src-tauri/tauri.conf.json` → `plugins.updater.pubkey`. Keep a backup of the private key:
+   losing it means installed copies can't take updates anymore.
 2. Set the same version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
-3. Tag it (`git tag v1.0.1 && git push origin v1.0.1`). The `Release` workflow builds every
-   installer, unsigned, into a draft release with the update manifest (`latest.json`).
-4. Check the draft, then publish it: installed copies see the update from then on.
+3. Tag it (`git tag v1.0.1 && git push origin v1.0.1`). The `Release` workflow checks the tag
+   against the version, builds every installer, unsigned, with the update manifest
+   (`latest.json`), adds copies under the fixed names in [Install](#install) and publishes the
+   release as the latest one. Installed copies see the update from then on. If any build fails,
+   nothing is published and the draft stays; to retry a tag, run the workflow by hand
+   (Actions → Release → Run workflow) with the tag.
 
 ## License
 

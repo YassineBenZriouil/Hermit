@@ -1,17 +1,58 @@
 name: Release
 
-# Pushing a tag like v1.0.1 builds every installer and uploads them to a draft GitHub Release with
-# the signed update manifest (latest.json). Publishing the draft is what makes updates go out.
+# Pushing a tag like v1.0.1 builds every installer, uploads them with the signed update manifest
+# (latest.json), adds copies under fixed names and publishes the release as the latest one.
+# The fixed names are a contract: the website and README link to releases/latest/download/<name>.
 
 on:
     push:
         tags: ['v*']
+    workflow_dispatch:
+        inputs:
+            tag:
+                description: Existing tag to release (for example v1.0.1)
+                required: true
 
 permissions:
     contents: write
 
+env:
+    TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+
 jobs:
-    release:
+    # One draft up front, so the parallel builds don't each create their own.
+    create-release:
+        runs-on: ubuntu-latest
+        outputs:
+            release-id: ${{ steps.release.outputs.id }}
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  ref: ${{ env.TAG }}
+
+            - name: Tag matches the app version
+              run: |
+                  version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+                  if [ "${TAG}" != "v${version}" ]; then
+                      echo "::error::Tag ${TAG} doesn't match version ${version} in tauri.conf.json"
+                      exit 1
+                  fi
+
+            - name: Draft release
+              id: release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  id=$(gh api "repos/${GITHUB_REPOSITORY}/releases" --paginate \
+                      --jq ".[] | select(.tag_name == \"${TAG}\") | .id" | head -n 1)
+                  if [ -z "$id" ]; then
+                      id=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/releases" \
+                          -f tag_name="${TAG}" -f name="Hermit ${TAG#v}" -F draft=true --jq .id)
+                  fi
+                  echo "id=$id" >> "$GITHUB_OUTPUT"
+
+    build:
+        needs: create-release
         strategy:
             fail-fast: false
             matrix:
@@ -26,15 +67,8 @@ jobs:
         runs-on: ${{ matrix.os }}
         steps:
             - uses: actions/checkout@v4
-
-            - name: Tag matches the app version
-              shell: bash
-              run: |
-                  version=$(node -p "require('./src-tauri/tauri.conf.json').version")
-                  if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
-                      echo "Tag ${GITHUB_REF_NAME} doesn't match version ${version} in tauri.conf.json" >&2
-                      exit 1
-                  fi
+              with:
+                  ref: ${{ env.TAG }}
 
             - name: Linux system packages
               if: runner.os == 'Linux'
@@ -63,15 +97,75 @@ jobs:
 
             # Unsigned on every OS and never Apple-signed (CLAUDE.md): no Apple or Windows certificate
             # here. The only key signs the update manifest, so Hermit installs nothing it can't verify.
+            # The key has no password: an explicit empty one keeps the CLI from asking for it.
             - uses: tauri-apps/tauri-action@v0
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-                  TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+                  TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
               with:
-                  tagName: ${{ github.ref_name }}
-                  releaseName: Hermit ${{ github.ref_name }}
-                  releaseBody: Installers for macOS (universal, unsigned), Windows and Linux. See the README for opening Hermit the first time on each OS.
-                  releaseDraft: true
+                  releaseId: ${{ needs.create-release.outputs.release-id }}
                   includeUpdaterJson: true
                   args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
+
+    # Runs only when every build succeeded. The versioned files and their .sig stay on the
+    # release, since latest.json points at them.
+    publish:
+        needs: [create-release, build]
+        runs-on: ubuntu-latest
+        env:
+            GH_TOKEN: ${{ github.token }}
+        steps:
+            - name: Download the release files
+              run: gh release download "${TAG}" -R "${GITHUB_REPOSITORY}" -D assets
+
+            - name: Update manifest covers every OS
+              run: |
+                  for platform in darwin-aarch64 darwin-x86_64 windows-x86_64 linux-x86_64; do
+                      jq -e --arg p "$platform" '.platforms[$p].url and .platforms[$p].signature' \
+                          assets/latest.json > /dev/null \
+                          || { echo "::error::latest.json has no $platform entry"; exit 1; }
+                  done
+
+            - name: Copies under fixed names
+              run: |
+                  mkdir fixed
+                  # exactly one versioned file per pattern; the fixed-name copies from a rerun don't count
+                  copy() {
+                      mapfile -t found < <(find assets -maxdepth 1 -type f -name "$1" ! -name 'Hermit-mac-*' ! -name 'Hermit-Windows*' ! -name 'Hermit-Linux.*')
+                      if [ "${#found[@]}" -ne 1 ]; then
+                          echo "::error::expected one file matching $1, found ${#found[@]}: ${found[*]}"
+                          exit 1
+                      fi
+                      cp "${found[0]}" "fixed/$2"
+                  }
+                  copy '*_universal.dmg' Hermit-mac-Universal.dmg
+                  copy '*-setup.exe' Hermit-Windows-Setup.exe
+                  copy '*.msi' Hermit-Windows.msi
+                  copy '*.AppImage' Hermit-Linux.AppImage
+                  copy '*.deb' Hermit-Linux.deb
+                  copy '*.rpm' Hermit-Linux.rpm
+                  ls -la fixed
+
+            - name: Upload and publish
+              run: |
+                  base="https://github.com/${GITHUB_REPOSITORY}/releases/latest/download"
+                  cat > notes.md <<EOF
+                  Hermit ${TAG#v} for macOS, Windows and Linux.
+
+                  | OS | Download |
+                  | --- | --- |
+                  | macOS 14+ (Apple silicon and Intel) | [Hermit-mac-Universal.dmg](${base}/Hermit-mac-Universal.dmg) |
+                  | Windows 10 22H2+ / 11 | [Hermit-Windows-Setup.exe](${base}/Hermit-Windows-Setup.exe) or [Hermit-Windows.msi](${base}/Hermit-Windows.msi) |
+                  | Linux | [Hermit-Linux.AppImage](${base}/Hermit-Linux.AppImage), [Hermit-Linux.deb](${base}/Hermit-Linux.deb), [Hermit-Linux.rpm](${base}/Hermit-Linux.rpm) |
+
+                  The builds aren't signed by Apple or Microsoft, so each OS asks once before opening Hermit:
+
+                  - **macOS:** right-click Hermit in Applications, choose **Open**, then **Open** again (macOS 15+: System Settings → Privacy & Security → **Open Anyway**). Or run \`xattr -dr com.apple.quarantine /Applications/Hermit.app\`.
+                  - **Windows:** if SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**.
+
+                  The other files (versioned names, \`.sig\`, \`.app.tar.gz\`, \`latest.json\`) are for Hermit's built-in updater.
+                  EOF
+                  gh release upload "${TAG}" fixed/* -R "${GITHUB_REPOSITORY}" --clobber
+                  gh release edit "${TAG}" -R "${GITHUB_REPOSITORY}" --title "Hermit ${TAG#v}" \
+                      --notes-file notes.md --draft=false --latest

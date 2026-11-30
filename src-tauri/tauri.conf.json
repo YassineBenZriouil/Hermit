@@ -50,7 +50,7 @@
     },
     "plugins": {
         "updater": {
-            "pubkey": "REPLACE_WITH_PUBLIC_KEY_FROM_npx_tauri_signer_generate",
+            "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDRENkMxRTQxMjU4OTY1NEMKUldSTVpZa2xRUjVzVFE1LzArL216RXBaSm1aV2NIM3hBK2g2MzB1bEU0UFN6SGpoSnNjVXBjazQK",
             "endpoints": [
                 "https://github.com/YassineBenZriouil/Hermit/releases/latest/download/latest.json"
             ],

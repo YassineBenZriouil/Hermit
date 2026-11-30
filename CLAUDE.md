@@ -36,7 +36,8 @@ Always prioritise: clean, simple, reliable, scalable, maintainable.
     permissions and recovery) were added 2026-11-24 at the owner's request, started before
     phase 10's checks by the owner's choice; phase 11 (control API core) implemented 2026-11-24,
     waiting for the owner's checks.
-    The update public key in `tauri.conf.json` is a placeholder until the owner generates one. Version 1.0.0 (kept the same in
+    The update key is set: public key in `tauri.conf.json`, private key (no password) in the
+    `TAURI_SIGNING_PRIVATE_KEY` secret and `~/.tauri/hermit.key` on the owner's Mac. Version 1.0.0 (kept the same in
     `package.json`, `src-tauri/Cargo.toml` and `tauri.conf.json`). The owner's logo is in
     `docs/brand/` (app icon and lockups); `src-tauri/icons/` is generated from
     `docs/brand/app-icon.png` with `npx tauri icon`.
@@ -63,9 +64,12 @@ hermit ctl <method> ['{json params}']     # control API against the running app 
 
 CI (`.github/workflows/ci.yml`) runs all of the above on macOS, Windows and Ubuntu 22.04, then
 `npx tauri build` (unsigned) and uploads the installers; its `audit` job runs `cargo deny`
-(`src-tauri/deny.toml`) and `npm audit`. A `v*` tag runs `.github/workflows/release.yml`: every
-installer, unsigned, into a draft GitHub Release with the signed update manifest (README →
-Releasing). Logs go through the `log` crate (`log::warn!`…) into `hermit.log`; panics are caught
+(`src-tauri/deny.toml`) and `npm audit`. A `v*` tag (or a manual run with a tag) runs
+`.github/workflows/release.yml`: every installer, unsigned, with the signed update manifest, then
+copies under fixed names (`Hermit-mac-Universal.dmg`, `Hermit-Windows-Setup.exe`,
+`Hermit-Windows.msi`, `Hermit-Linux.AppImage/.deb/.rpm`) and the release published as latest
+once all builds pass. The website links to `releases/latest/download/<name>`: never rename them
+(README → Releasing). Logs go through the `log` crate (`log::warn!`…) into `hermit.log`; panics are caught
 by the hook in `diagnostics.rs`, so the release profile uses `panic = "unwind"`.
 
 Line endings are LF on every OS (`.gitattributes`); a Windows checkout that predates it needs
