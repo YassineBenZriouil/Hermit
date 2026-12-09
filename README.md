@@ -10,7 +10,7 @@
 Hermit finds the shells you have, opens any of them side by side, and installs the ones you
 don't, through your own package manager. macOS, Windows and Linux.
 
-**[ybz-hermit.vercel.app](https://ybz-hermit.vercel.app)**
+**[Website](https://ybz-hermit.vercel.app)**
 
 <p>
   <a href="https://github.com/YassineBenZriouil/Hermit/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/YassineBenZriouil/Hermit/actions/workflows/ci.yml/badge.svg" /></a>
@@ -176,6 +176,8 @@ If SmartScreen says "Windows protected your PC", click **More info**, then **Run
 - Fedora, openSUSE: `sudo dnf install ./Hermit-Linux.rpm` (or `sudo zypper install`)
 
 </details>
+
+Or get it from the **[website](https://ybz-hermit.vercel.app)**.
 
 ## A quick tour
 
