@@ -10,6 +10,8 @@
 Hermit finds the shells you have, opens any of them side by side, and installs the ones you
 don't, through your own package manager. macOS, Windows and Linux.
 
+**[ybz-hermit.vercel.app](https://ybz-hermit.vercel.app)**
+
 <p>
   <a href="https://github.com/YassineBenZriouil/Hermit/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/YassineBenZriouil/Hermit/actions/workflows/ci.yml/badge.svg" /></a>
   <a href="https://github.com/YassineBenZriouil/Hermit/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/YassineBenZriouil/Hermit?include_prereleases&label=release" /></a>
